@@ -17,6 +17,8 @@ import { BleManager, type Device, type Characteristic } from "react-native-ble-p
 import { Platform, PermissionsAndroid } from "react-native";
 import { Buffer } from "buffer";
 
+import { getSavedPrinter, savePrinter } from "./printer-storage";
+
 // ── ESC/POS constants ────────────────────────────────────────────────
 
 const ESC = 0x1b;
@@ -117,6 +119,8 @@ export interface ReceiptData {
     note?: string;
     currency?: string;
     verifyUrl: string;       // URL to print as QR
+    receiptHeader?: string | null; // custom text under the shop name (Store → Receipt settings)
+    receiptFooter?: string | null; // custom text replacing the default thank-you message
 }
 
 function center(text: string, width = 32): string {
@@ -131,6 +135,22 @@ function leftRight(left: string, right: string, width = 32): string {
 
 function fmt(amount: number, currency = "$"): string {
     return `${currency}${amount.toFixed(2)}`;
+}
+
+/** Word-wrap free text (respecting user line breaks) to the printer width. */
+function wrapLines(text: string | null | undefined, width: number): string[] {
+    if (!text?.trim()) return [];
+    const out: string[] = [];
+    for (const para of text.trim().split(/\r?\n/)) {
+        let line = "";
+        for (const word of para.split(/\s+/).filter(Boolean)) {
+            if (!line) line = word.slice(0, width);
+            else if (line.length + 1 + word.length <= width) line += " " + word;
+            else { out.push(line); line = word.slice(0, width); }
+        }
+        out.push(line);
+    }
+    return out.slice(0, 8); // keep receipts short
 }
 
 export function buildEscPosReceipt(data: ReceiptData): Uint8Array {
@@ -164,6 +184,7 @@ export function buildEscPosReceipt(data: ReceiptData): Uint8Array {
     blank();
     c(data.orgName.toUpperCase());
     c(data.branchName);
+    for (const l of wrapLines(data.receiptHeader, W)) c(l);
     c(data.createdAt);
     equals();
 
@@ -243,14 +264,19 @@ export function buildEscPosReceipt(data: ReceiptData): Uint8Array {
     // ── FOOTER ──────────────────────────────────────────────────
     blank();
     equals();
-    c("THANK YOU!");
-    if (data.customerName) {
-        c("Thank you " + data.customerName + "!");
+    const footerLines = wrapLines(data.receiptFooter, W);
+    if (footerLines.length) {
+        for (const l of footerLines) c(l);
     } else {
-        c("For shopping at");
-        c(data.orgName);
-        blank();
-        c("We appreciate your business");
+        c("THANK YOU!");
+        if (data.customerName) {
+            c("Thank you " + data.customerName + "!");
+        } else {
+            c("For shopping at");
+            c(data.orgName);
+            blank();
+            c("We appreciate your business");
+        }
     }
     equals();
     blank();
@@ -350,154 +376,241 @@ async function requestBlePermissions(): Promise<boolean> {
     }
 }
 
-/** Scan for a nearby thermal printer, connect, print receipt, disconnect. */
+// ── Printer discovery ────────────────────────────────────────────────
+
+const PRINTER_NAME_HINTS = [
+    "print", "pos", "bt-", "cashino", "rongta", "xprinter", "goojprt",
+    "rpp", "mtp", "btp", "pt-", "thermal", "receipt", "mpt", "zj-", "spp",
+];
+
+export function looksLikePrinter(name: string | null | undefined): boolean {
+    const n = (name ?? "").toLowerCase();
+    return n.length > 0 && PRINTER_NAME_HINTS.some((h) => n.includes(h));
+}
+
+export interface DiscoveredPrinter {
+    id: string;
+    name: string;
+    rssi: number | null;
+    likelyPrinter: boolean;
+}
+
+async function ensureBluetoothReady(manager: BleManager): Promise<void> {
+    if (Platform.OS === "android") {
+        const hasPermissions = await requestBlePermissions();
+        if (!hasPermissions) {
+            throw new PrinterError(
+                "Bluetooth permissions were denied. Please grant Nearby devices / Bluetooth access in Settings.",
+                "PERMISSION_DENIED",
+            );
+        }
+    }
+    const state = await manager.state();
+    if (state === "PoweredOff") {
+        throw new PrinterError("Bluetooth is turned off. Please enable Bluetooth and try again.", "BLUETOOTH_OFF");
+    }
+    if (state === "Unauthorized") {
+        throw new PrinterError("Bluetooth permission was denied. Please grant Bluetooth access in Settings.", "PERMISSION_DENIED");
+    }
+}
+
+/**
+ * Scan for nearby Bluetooth devices so the user can pick their printer.
+ * Calls `onUpdate` with the growing, de-duplicated list (likely printers first).
+ * Returns a function that stops the scan early.
+ */
+export async function scanForPrinters(
+    onUpdate: (devices: DiscoveredPrinter[]) => void,
+    timeoutMs = 12_000,
+): Promise<() => void> {
+    const manager = getManager();
+    await ensureBluetoothReady(manager);
+
+    const found = new Map<string, DiscoveredPrinter>();
+    let stopped = false;
+    const stop = () => {
+        if (stopped) return;
+        stopped = true;
+        clearTimeout(timer);
+        manager.stopDeviceScan();
+    };
+    const timer = setTimeout(stop, timeoutMs);
+
+    manager.startDeviceScan(null, { allowDuplicates: false }, (err, d) => {
+        if (err) {
+            stop();
+            return;
+        }
+        if (!d) return;
+        const name = d.name ?? d.localName;
+        if (!name) return; // unnamed devices are never printers worth showing
+        found.set(d.id, { id: d.id, name, rssi: d.rssi ?? null, likelyPrinter: looksLikePrinter(name) });
+        onUpdate(
+            [...found.values()].sort(
+                (a, b) => Number(b.likelyPrinter) - Number(a.likelyPrinter) || (b.rssi ?? -999) - (a.rssi ?? -999),
+            ),
+        );
+    });
+
+    return stop;
+}
+
+/** Scan until the first device whose name looks like a printer. */
+function scanForFirstPrinter(manager: BleManager, timeoutMs: number): Promise<Device> {
+    return new Promise<Device>((resolve, reject) => {
+        const timer = setTimeout(() => {
+            manager.stopDeviceScan();
+            reject(
+                new PrinterError(
+                    "No printer found. Make sure your printer is on and in range, or pick it under Store → Printer.",
+                    "NO_PRINTER_FOUND",
+                ),
+            );
+        }, timeoutMs);
+
+        manager.startDeviceScan(null, { allowDuplicates: false }, (err, d) => {
+            if (err) {
+                clearTimeout(timer);
+                manager.stopDeviceScan();
+                reject(new PrinterError(err.message ?? "BLE scan error", "UNKNOWN"));
+                return;
+            }
+            if (d && looksLikePrinter(d.name ?? d.localName)) {
+                clearTimeout(timer);
+                manager.stopDeviceScan();
+                resolve(d);
+            }
+        });
+    });
+}
+
+// ── Live connection (kept open between receipts) ─────────────────────
+
+interface LiveConnection {
+    device: Device;
+    char: Characteristic;
+    name: string;
+}
+
+let live: LiveConnection | null = null;
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
+/** Drop the connection after a few idle minutes so the printer can sleep. */
+const IDLE_DISCONNECT_MS = 5 * 60_000;
+
+function scheduleIdleDisconnect() {
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+        void disconnectPrinter();
+    }, IDLE_DISCONNECT_MS);
+}
+
+export async function disconnectPrinter(): Promise<void> {
+    const current = live;
+    live = null;
+    if (idleTimer) clearTimeout(idleTimer);
+    if (current) {
+        try {
+            await getManager().cancelDeviceConnection(current.device.id);
+        } catch {
+            // already disconnected
+        }
+    }
+}
+
+async function connectTo(manager: BleManager, deviceId: string, fallbackName?: string): Promise<LiveConnection> {
+    let connected: Device;
+    try {
+        connected = await manager.connectToDevice(deviceId, { timeout: 8_000 });
+        await connected.discoverAllServicesAndCharacteristics();
+        // Printers drop the first bytes if we write immediately after connecting
+        await new Promise((r) => setTimeout(r, 400));
+    } catch (err: any) {
+        throw new PrinterError(
+            `Could not connect to ${fallbackName ?? "printer"}: ${err?.message ?? "unknown error"}`,
+            "CONNECTION_FAILED",
+        );
+    }
+
+    const char = await findPrintCharacteristic(connected);
+    if (!char) {
+        try { await manager.cancelDeviceConnection(deviceId); } catch { /* ignore */ }
+        throw new PrinterError(
+            "Connected, but this device has no writable print channel. Is it a receipt printer?",
+            "NO_PRINT_CHARACTERISTIC",
+        );
+    }
+
+    const name = connected.name ?? connected.localName ?? fallbackName ?? "Printer";
+    connected.onDisconnected(() => {
+        if (live?.device.id === connected.id) live = null;
+    });
+    return { device: connected, char, name };
+}
+
+/**
+ * Resolve a ready-to-write printer connection:
+ *  1. reuse the open connection, else
+ *  2. connect straight to the saved printer (no scan), else
+ *  3. scan for the first printer-looking device and remember it.
+ */
+async function getPrinterConnection(manager: BleManager, timeoutMs: number): Promise<LiveConnection> {
+    if (live) {
+        const stillUp = await live.device.isConnected().catch(() => false);
+        if (stillUp) return live;
+        live = null;
+    }
+
+    const saved = await getSavedPrinter();
+    if (saved) {
+        try {
+            live = await connectTo(manager, saved.id, saved.name);
+            return live;
+        } catch (err) {
+            if (err instanceof PrinterError && err.code === "NO_PRINT_CHARACTERISTIC") throw err;
+            // Saved printer off / out of range — fall through to a scan.
+            console.warn("[BLE] Saved printer unreachable, scanning…", err);
+        }
+    }
+
+    const found = await scanForFirstPrinter(manager, timeoutMs);
+    live = await connectTo(manager, found.id, found.name ?? found.localName ?? undefined);
+    await savePrinter({ id: live.device.id, name: live.name });
+    return live;
+}
+
+/** Connect to a specific device (used by the printer picker) and remember it. */
+export async function selectPrinter(device: { id: string; name: string }): Promise<void> {
+    const manager = getManager();
+    await ensureBluetoothReady(manager);
+    if (live && live.device.id !== device.id) await disconnectPrinter();
+    live = await connectTo(manager, device.id, device.name);
+    await savePrinter({ id: device.id, name: live.name });
+    scheduleIdleDisconnect();
+}
+
+/** Print ESC/POS bytes to the remembered printer (or find one the first time). */
 export async function printReceiptBLE(
     receipt: Uint8Array,
     timeoutMs = 15_000,
 ): Promise<{ printerName: string }> {
     const manager = getManager();
+    await ensureBluetoothReady(manager);
 
-    // Request Bluetooth permissions on Android 12+
-    if (Platform.OS === "android") {
-        const hasPermissions = await requestBlePermissions();
-        if (!hasPermissions) {
-            throw new PrinterError(
-                "Bluetooth permissions were denied. Please grant BLUETOOTH_SCAN and BLUETOOTH_CONNECT permissions in Settings.",
-                "PERMISSION_DENIED",
-            );
-        }
-    }
-
-    // Check Bluetooth state
-    const state = await manager.state();
-    if (state === "PoweredOff") {
-        throw new PrinterError(
-            "Bluetooth is turned off. Please enable Bluetooth and try again.",
-            "BLUETOOTH_OFF",
-        );
-    }
-    if (state === "Unauthorized") {
-        throw new PrinterError(
-            "Bluetooth permission was denied. Please grant Bluetooth access in Settings.",
-            "PERMISSION_DENIED",
-        );
-    }
-
-    // First, try to connect to known paired devices
-    // (paired devices don't need to be actively advertising)
-    let device: Device | null = null;
-
+    let conn = await getPrinterConnection(manager, timeoutMs);
     try {
-        const paired = await manager.connectedDevices([]);
-        if (paired.length > 0) {
-            console.log(`[BLE] Found ${paired.length} connected devices, trying them...`);
-            for (const p of paired) {
-                const name = (p.name ?? p.localName ?? "").toLowerCase();
-                if (name.length > 0) {
-                    // Any paired device with a non-empty name is worth trying
-                    // (could be a printer; we'll validate the characteristic later)
-                    console.log(`[BLE] Trying paired device: ${p.name ?? p.localName}`);
-                    device = p;
-                    break;
-                }
-            }
-        }
-    } catch (err) {
-        console.warn("[BLE] Could not get connected devices:", err);
-    }
-
-    // If no paired device found, scan for advertising devices
-    if (!device) {
-        console.log("[BLE] No suitable paired device found, scanning...");
-        device = await new Promise<Device>((resolve, reject) => {
-            const timer = setTimeout(() => {
-                manager.stopDeviceScan();
-                reject(
-                    new PrinterError(
-                        "No printer found. Make sure your printer is on, paired, and in range.",
-                        "NO_PRINTER_FOUND",
-                    ),
-                );
-            }, timeoutMs);
-
-            manager.startDeviceScan(null, { allowDuplicates: false }, (err, d) => {
-                if (err) {
-                    clearTimeout(timer);
-                    manager.stopDeviceScan();
-                    reject(new PrinterError(err.message ?? "BLE scan error", "UNKNOWN"));
-                    return;
-                }
-                if (!d) return;
-
-                // Log all found devices for debugging
-                const name = (d.name ?? d.localName ?? "").toLowerCase();
-                console.log(`[BLE] Found device: ${d.name ?? d.localName ?? "(no name)"} [${d.id}]`);
-
-                // Match on name: thermal printers commonly include these keywords
-                const isPrinter =
-                    name.includes("print") ||
-                    name.includes("pos") ||
-                    name.includes("bt-") ||
-                    name.includes("cashino") ||
-                    name.includes("rongta") ||
-                    name.includes("xprinter") ||
-                    name.includes("goojprt") ||
-                    name.includes("rpp") ||
-                    name.includes("mtp") ||
-                    name.includes("btp") ||
-                    name.includes("pt-");
-
-                if (isPrinter) {
-                    clearTimeout(timer);
-                    manager.stopDeviceScan();
-                    console.log(`[BLE] ✓ Matched printer: ${d.name ?? d.localName}`);
-                    resolve(d);
-                }
-            });
-        });
-    }
-
-    // Connect
-    let connected: Device;
-    try {
-        connected = await manager.connectToDevice(device.id);
-        await connected.discoverAllServicesAndCharacteristics();
-        // Wait for printer to be ready — writing immediately drops the first bytes
-        await new Promise((r) => setTimeout(r, 500));
-        console.log(`[BLE] Connected to ${device.name ?? device.localName ?? device.id}`);
-    } catch (err: any) {
-        throw new PrinterError(
-            `Could not connect to ${device.name ?? "printer"}: ${err?.message ?? "unknown error"}`,
-            "CONNECTION_FAILED",
-        );
-    }
-
-    let printerName = device.name ?? device.localName ?? "Unknown printer";
-
-    try {
-        const char = await findPrintCharacteristic(connected);
-        if (!char) {
-            throw new PrinterError(
-                "Connected to printer but could not find a writable print characteristic. The printer model may not be supported.",
-                "NO_PRINT_CHARACTERISTIC",
-            );
-        }
-
-        await writeInChunks(char, receipt);
-    } catch (err: any) {
-        if (err instanceof PrinterError) throw err;
-        throw new PrinterError(
-            `Failed to write receipt data: ${err?.message ?? "unknown error"}`,
-            "WRITE_FAILED",
-        );
-    } finally {
-        // Always disconnect
+        await writeInChunks(conn.char, receipt);
+    } catch (firstErr) {
+        // Stale connection (printer slept / was power-cycled): reconnect once and retry.
+        live = null;
         try {
-            await manager.cancelDeviceConnection(device.id);
-        } catch {
-            // ignore disconnect errors
+            conn = await getPrinterConnection(manager, timeoutMs);
+            await writeInChunks(conn.char, receipt);
+        } catch (err: any) {
+            if (err instanceof PrinterError) throw err;
+            throw new PrinterError(`Failed to write receipt data: ${err?.message ?? "unknown error"}`, "WRITE_FAILED");
         }
     }
 
-    return { printerName };
+    scheduleIdleDisconnect();
+    return { printerName: conn.name };
 }

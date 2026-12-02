@@ -55,7 +55,13 @@ export default function ReceiptSettingsScreen() {
             if (user) {
                 setUser({
                     ...user,
-                    org: { ...user.org, name: updated.name, currency: updated.currency },
+                    org: {
+                        ...user.org,
+                        name: updated.name,
+                        currency: updated.currency,
+                        receiptHeader: updated.receiptHeader,
+                        receiptFooter: updated.receiptFooter,
+                    },
                 });
             }
         },

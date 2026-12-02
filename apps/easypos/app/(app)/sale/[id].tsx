@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { BRAND } from "@/lib/theme";
 import { usePrint } from "@/hooks/use-print";
 import { type ReceiptData } from "@/lib/thermal-printer";
+import { receiptVerifyUrl } from "@/lib/urls";
 
 type SaleDetail = Sale & {
     items: (SaleItem & { product?: { name: string } })[];
@@ -104,7 +105,9 @@ export default function SaleDetailScreen() {
             change: sale.change ?? undefined,
             note: sale.note ?? undefined,
             currency: user?.org?.currency,
-            verifyUrl: `easypos://verify?id=${sale.id}`,
+            verifyUrl: receiptVerifyUrl(sale.receiptNumber),
+            receiptHeader: user?.org?.receiptHeader,
+            receiptFooter: user?.org?.receiptFooter,
         };
         await print(receiptData);
     }

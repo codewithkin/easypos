@@ -1,3 +1,4 @@
+import { toApiVerifyUrl } from "@/lib/urls";
 import { useState, useCallback, useEffect } from "react";
 import { View, Pressable, ActivityIndicator, Linking } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -99,8 +100,9 @@ export default function SaleVerifyScreen() {
                 return;
             }
 
-            // Handle old HTTP URLs (backwards compatibility)
-            if (url.includes("/api/sales/verify/")) {
+            // Website receipt links (https://easypos.co.zw/verify/RCP-…) and API URLs
+            const apiUrl = toApiVerifyUrl(url);
+            if (apiUrl) {
                 // Avoid re-scanning while loading/showing result
                 if (state.phase !== "scanning") return;
 
@@ -109,7 +111,7 @@ export default function SaleVerifyScreen() {
                 setState({ phase: "loading" });
 
                 try {
-                    const resp = await fetch(url);
+                    const resp = await fetch(apiUrl);
                     if (!resp.ok) {
                         const body = await resp.json().catch(() => ({}));
                         throw new Error(body?.error ?? `HTTP ${resp.status}`);

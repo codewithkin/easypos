@@ -86,7 +86,7 @@ export function usePrint(callbacks?: {
                         case "NO_PRINTER_FOUND":
                             toast.error(
                                 "Printer not found",
-                                "Ensure printer is on, paired via Bluetooth, and in range.",
+                                "Switch the printer on, or choose it under Store → Receipt Printer.",
                             );
                             break;
                         case "CONNECTION_FAILED":

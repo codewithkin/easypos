@@ -21,6 +21,7 @@ import type { Sale, SaleItem } from "@easypos/types";
 import { cn } from "@/lib/utils";
 import { BRAND } from "@/lib/theme";
 import { printReceiptBLE, buildEscPosReceipt, PrinterError, type ReceiptData } from "@/lib/thermal-printer";
+import { receiptVerifyUrl } from "@/lib/urls";
 import { toast } from "@/lib/toast";
 
 type SaleWithDetails = Sale & {
@@ -60,10 +61,10 @@ export default function SalesScreen() {
         setIsPrinting(true);
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         try {
-            const verifyUrl = `easypos://verify?id=${selectedSale.id}`;
+            const verifyUrl = receiptVerifyUrl(selectedSale.receiptNumber);
             const receiptData: ReceiptData = {
                 orgName: user?.org.name ?? "EasyPOS",
-                branchName: "",
+                branchName: user?.branch?.name ?? "",
                 receiptNumber: selectedSale.receiptNumber,
                 createdAt: formatDateTime(selectedSale.createdAt),
                 cashierName: selectedSale.cashier.name,
@@ -83,6 +84,8 @@ export default function SalesScreen() {
                 note: selectedSale.note ?? undefined,
                 currency: user?.org.currency,
                 verifyUrl,
+                receiptHeader: user?.org.receiptHeader,
+                receiptFooter: user?.org.receiptFooter,
             };
             const bytes = buildEscPosReceipt(receiptData);
             const { printerName } = await printReceiptBLE(bytes);
