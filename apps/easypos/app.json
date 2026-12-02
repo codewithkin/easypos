@@ -23,19 +23,17 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#00B25A"
       },
-      "package": "com.easypos.app",
+      "package": "com.cvt.easypos",
       "versionCode": 11,
       "permissions": [
-        "android.permission.RECORD_AUDIO",
         "android.permission.CAMERA",
         "android.permission.BLUETOOTH",
         "android.permission.BLUETOOTH_ADMIN",
         "android.permission.BLUETOOTH_CONNECT",
-        "android.permission.RECORD_AUDIO",
-        "android.permission.CAMERA",
-        "android.permission.BLUETOOTH",
-        "android.permission.BLUETOOTH_ADMIN",
-        "android.permission.BLUETOOTH_CONNECT"
+        "android.permission.BLUETOOTH_SCAN"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "web": {
@@ -57,7 +55,9 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow $(PRODUCT_NAME) to use your camera to scan QR codes and verify receipts."
+          "cameraPermission": "Allow $(PRODUCT_NAME) to use your camera to scan QR codes and verify receipts.",
+          "recordAudioAndroid": false,
+          "microphonePermission": false
         }
       ],
       "react-native-ble-plx"

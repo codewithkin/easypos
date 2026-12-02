@@ -1,4 +1,4 @@
-﻿import { View, Pressable, ActivityIndicator } from "react-native";
+import { View, Pressable, ActivityIndicator } from "react-native";
 import { useState } from "react";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -27,7 +27,7 @@ import { ApiError } from "@/lib/api";
 import { createClientMutationId, enqueueSaleMutation } from "@/lib/offline-outbox";
 import type { Sale, CreateSaleRequest } from "@easypos/types";
 
-// â”€â”€ Step metadata â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Step metadata ────────────────────────────────────────────────────
 
 const STEP_META = [
     { title: "New Sale" },
@@ -36,7 +36,7 @@ const STEP_META = [
     { title: "Summary" },
 ] as const;
 
-// â”€â”€ Helper types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Helper types ─────────────────────────────────────────────────────
 
 interface CreateCustomerBody {
     name: string;
@@ -75,7 +75,7 @@ export default function CreateSaleScreen() {
     const [search, setSearch] = useState("");
     const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
-    // â”€â”€ Create customer (for new customers without an id) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Create customer (for new customers without an id) ────────────
 
     const { mutate: createCustomer, isPending: isCreatingCustomer } =
         useApiPost<CreatedCustomer, CreateCustomerBody>({
@@ -83,7 +83,7 @@ export default function CreateSaleScreen() {
             invalidateKeys: [["customers"]],
         });
 
-    // â”€â”€ Create sale â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Create sale ──────────────────────────────────────────────────
 
     const { mutate: createSale, isPending: isCreatingSale } =
         useApiPost<Sale, CreateSaleBody>({
@@ -95,18 +95,19 @@ export default function CreateSaleScreen() {
                 toast.success("Sale completed", `Receipt #${data.receiptNumber ?? ""}`);
                 reset();
                 router.dismissAll();
-                router.push(`/(app)/sale/${data.id}`);
+                router.push(`/(app)/sale/${data.id}?autoprint=1`);
             },
         });
 
     const isPending = isCreatingCustomer || isCreatingSale;
 
-    // â”€â”€ Navigation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Navigation ───────────────────────────────────────────────────
 
     function handleBack() {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         if (step === 0) {
-            router.push("/(app)/(drawer)");
+            if (router.canGoBack()) router.back();
+            else router.replace("/(app)/(drawer)");
         } else {
             prevStep();
         }
@@ -117,7 +118,7 @@ export default function CreateSaleScreen() {
         nextStep();
     }
 
-    // â”€â”€ Complete sale â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Complete sale ────────────────────────────────────────────────
 
     function handleComplete() {
         if (isPending) return;
@@ -203,7 +204,7 @@ export default function CreateSaleScreen() {
         });
     }
 
-    // â”€â”€ Step-specific footer logic â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Step-specific footer logic ───────────────────────────────────
 
     const nextDisabled = (() => {
         if (step === 0) return cart.length === 0;
@@ -213,11 +214,11 @@ export default function CreateSaleScreen() {
         return false;
     })();
 
-    // â”€â”€ Render â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Render ───────────────────────────────────────────────────────
 
     return (
         <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
-            {/* â”€â”€ Header â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+            {/* ── Header ─────────────────────────────────────────────── */}
             <View className="flex-row items-center px-4 h-14 border-b border-border bg-card">
                 <Pressable onPress={handleBack} className="mr-3 w-9 h-9 items-center justify-center">
                     <Ionicons name="arrow-back" size={22} color={BRAND.darkest} />
@@ -259,7 +260,7 @@ export default function CreateSaleScreen() {
                 )}
             </View>
 
-            {/* â”€â”€ Step body â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+            {/* ── Step body ──────────────────────────────────────────── */}
             <View className="flex-1">
                 {step === 0 && (
                     <ProductsStep
@@ -274,7 +275,7 @@ export default function CreateSaleScreen() {
                 {step === 3 && <SummaryStep />}
             </View>
 
-            {/* â”€â”€ Footer â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+            {/* ── Footer ─────────────────────────────────────────────── */}
             <View
                 className="bg-card border-t border-border px-4 pt-3"
                 style={{ paddingBottom: insets.bottom + 12 }}

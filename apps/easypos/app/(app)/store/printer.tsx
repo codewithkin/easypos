@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { View, Pressable, ScrollView, ActivityIndicator } from "react-native";
+import { View, Pressable, ScrollView, ActivityIndicator, Switch } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -22,7 +22,9 @@ import {
 } from "@/lib/thermal-printer";
 import {
     forgetPrinter,
+    getAutoPrint,
     getSavedPrinter,
+    setAutoPrint,
     subscribeSavedPrinter,
     type SavedPrinter,
 } from "@/lib/printer-storage";
@@ -57,9 +59,11 @@ export default function PrinterSetupScreen() {
     const [connectingId, setConnectingId] = useState<string | null>(null);
     const [testing, setTesting] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [autoPrint, setAutoPrintState] = useState(true);
     const stopScanRef = useRef<(() => void) | null>(null);
 
     useEffect(() => {
+        getAutoPrint().then(setAutoPrintState);
         getSavedPrinter().then(setSaved);
         return subscribeSavedPrinter(setSaved);
     }, []);
@@ -187,6 +191,27 @@ export default function PrinterSetupScreen() {
                             </Pressable>
                         )}
                     </View>
+
+                    {saved && (
+                        <View className="flex-row items-center justify-between gap-3 pt-1">
+                            <View className="flex-1">
+                                <Text className="text-foreground font-medium text-sm">Print after every sale</Text>
+                                <Text className="text-muted-foreground text-xs mt-0.5">
+                                    Receipts print automatically when a sale is completed.
+                                </Text>
+                            </View>
+                            <Switch
+                                value={autoPrint}
+                                onValueChange={(v) => {
+                                    setAutoPrintState(v);
+                                    void setAutoPrint(v);
+                                    Haptics.selectionAsync();
+                                }}
+                                trackColor={{ true: BRAND.brand, false: BRAND.mid }}
+                                thumbColor="#FFFFFF"
+                            />
+                        </View>
+                    )}
 
                     {saved && (
                         <Pressable

@@ -45,3 +45,20 @@ export function subscribeSavedPrinter(listener: (p: SavedPrinter | null) => void
     listeners.add(listener);
     return () => listeners.delete(listener);
 }
+
+// ── Auto-print preference ───────────────────────────────────────────
+
+const AUTO_PRINT_KEY = "easypos.autoPrint.v1";
+
+/** Print the receipt automatically when a sale completes (default: on). */
+export async function getAutoPrint(): Promise<boolean> {
+    try {
+        return (await SecureStore.getItemAsync(AUTO_PRINT_KEY)) !== "0";
+    } catch {
+        return true;
+    }
+}
+
+export async function setAutoPrint(enabled: boolean): Promise<void> {
+    await SecureStore.setItemAsync(AUTO_PRINT_KEY, enabled ? "1" : "0");
+}

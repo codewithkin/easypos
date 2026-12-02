@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View, ScrollView, Pressable, ActivityIndicator } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -26,7 +26,8 @@ import { cn } from "@/lib/utils";
 import { BRAND } from "@/lib/theme";
 import { usePrint } from "@/hooks/use-print";
 import { type ReceiptData } from "@/lib/thermal-printer";
-import { receiptVerifyUrl } from "@/lib/urls";
+import { receiptVerifyUrl, SERVER_URL } from "@/lib/urls";
+import { getAutoPrint, getSavedPrinter } from "@/lib/printer-storage";
 
 type SaleDetail = Sale & {
     items: (SaleItem & { product?: { name: string } })[];
@@ -35,10 +36,11 @@ type SaleDetail = Sale & {
     customer?: { id: string; name: string; phone?: string } | null;
 };
 
-const SERVER_BASE = process.env.EXPO_PUBLIC_SERVER_URL ?? "http://localhost:3000";
+const SERVER_BASE = SERVER_URL;
 
 export default function SaleDetailScreen() {
-    const { id } = useLocalSearchParams<{ id: string }>();
+    const { id, autoprint } = useLocalSearchParams<{ id: string; autoprint?: string }>();
+    const autoPrinted = useRef(false);
     const insets = useSafeAreaInsets();
     const user = useAuthStore((s) => s.user);
     const [showVoidDialog, setShowVoidDialog] = useState(false);
@@ -111,6 +113,17 @@ export default function SaleDetailScreen() {
         };
         await print(receiptData);
     }
+
+    // Fresh sale → print straight away when a printer is saved and auto-print is on.
+    useEffect(() => {
+        if (autoprint !== "1" || !sale || autoPrinted.current) return;
+        autoPrinted.current = true;
+        (async () => {
+            const [enabled, printer] = await Promise.all([getAutoPrint(), getSavedPrinter()]);
+            if (enabled && printer) await handlePrint();
+        })();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [autoprint, sale]);
 
     // ── Loading state ─────────────────────────────────────────────
 
