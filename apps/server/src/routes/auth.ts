@@ -34,6 +34,8 @@ function userToResponse(user: any, org: any, branch: any) {
       slug: org.slug,
       currency: org.currency,
       logoUrl: org.logoUrl ?? null,
+      receiptHeader: org.receiptHeader ?? null,
+      receiptFooter: org.receiptFooter ?? null,
       plan: org.plan,
       trialPlan: org.trialPlan ?? null,
       trialEndsAt: org.trialEndsAt ?? null,

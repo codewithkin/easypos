@@ -177,6 +177,7 @@ export type Device = z.infer<typeof deviceSchema>;
 export const authUserSchema = userSchema.extend({
   org: organizationSchema.pick({
     id: true, name: true, slug: true, currency: true, logoUrl: true,
+    receiptHeader: true, receiptFooter: true,
     plan: true, trialPlan: true, trialEndsAt: true,
     maxUsers: true, maxMonthlyInvoices: true, maxProducts: true,
     maxCategories: true, maxBranches: true, currentMonthInvoices: true,
