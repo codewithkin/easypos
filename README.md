@@ -11,6 +11,7 @@ This project was created with [Better-T-Stack](https://github.com/AmanVarshney01
 - **TailwindCSS** - Utility-first CSS for rapid UI development
 - **shadcn/ui** - Reusable UI components
 - **Hono** - Lightweight, performant server framework
+- **Docker Compose** - One-file deploy of Postgres + API + Web
 - **Bun** - Runtime environment
 - **Prisma** - TypeScript-first ORM
 - **PostgreSQL** - Database engine
@@ -46,6 +47,20 @@ bun run dev
 Open [http://localhost:3001](http://localhost:3001) in your browser to see the web application.
 Use the Expo Go app to run the mobile application.
 The API is running at [http://localhost:8889](http://localhost:8889).
+
+## Docker / Production
+
+A single `docker-compose.yml` runs Postgres, the API and the web site:
+
+```bash
+cp .env.docker.example .env   # fill in POSTGRES_PASSWORD, JWT secrets, root user
+docker compose up -d --build
+```
+
+On start the API applies Prisma migrations and seeds a root ADMIN user from
+`ROOT_USER_EMAIL` / `ROOT_USER_PASSWORD` (only if that user doesn't exist yet).
+SMTP, Paynow and Cloudflare R2 are optional — those features report "not available"
+until their keys are set. `GET /api/health` lists which are enabled.
 
 ## Project Structure
 

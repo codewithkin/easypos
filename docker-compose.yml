@@ -1,0 +1,80 @@
+# EasyPOS — Postgres + API + Web in one stack.
+#
+#   cp .env.docker.example .env   # fill in secrets
+#   docker compose up -d --build
+#
+# Coolify: create a "Docker Compose" resource pointing at this file and attach
+# domains to the `server` (port 8889) and `web` (port 8888) services.
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-easypos}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-easypos}
+    volumes:
+      - easypos-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  server:
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 8889
+      DATABASE_URL: postgresql://${POSTGRES_USER:-easypos}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-easypos}
+      CORS_ORIGIN: ${CORS_ORIGIN:-https://easypos.co.zw}
+      APP_URL: ${APP_URL:-https://easypos.co.zw}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set JWT_REFRESH_SECRET}
+      # Root admin created on first boot (idempotent)
+      ROOT_USER_EMAIL: ${ROOT_USER_EMAIL:-}
+      ROOT_USER_PASSWORD: ${ROOT_USER_PASSWORD:-}
+      ROOT_USER_NAME: ${ROOT_USER_NAME:-Root Admin}
+      ROOT_ORG_NAME: ${ROOT_ORG_NAME:-EasyPOS HQ}
+      CONTACT_INBOX: ${CONTACT_INBOX:-}
+      ADMIN_SETUP_PASSWORD: ${ADMIN_SETUP_PASSWORD:-}
+      # Optional integrations — leave empty to disable
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-EasyPOS <noreply@easypos.co.zw>}
+      PAYNOW_INTEGRATION_ID: ${PAYNOW_INTEGRATION_ID:-}
+      PAYNOW_INTEGRATION_KEY: ${PAYNOW_INTEGRATION_KEY:-}
+      PAYNOW_RESULT_URL: ${PAYNOW_RESULT_URL:-}
+      PAYNOW_RETURN_URL: ${PAYNOW_RETURN_URL:-}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET_NAME: ${R2_BUCKET_NAME:-}
+      R2_PUBLIC_URL: ${R2_PUBLIC_URL:-}
+    expose:
+      - "8889"
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_SERVER_URL: ${NEXT_PUBLIC_SERVER_URL:-https://api.easypos.co.zw}
+        NEXT_PUBLIC_EXPO_PRODUCTION_BUILD_URL: ${NEXT_PUBLIC_EXPO_PRODUCTION_BUILD_URL:-}
+    restart: unless-stopped
+    depends_on:
+      - server
+    expose:
+      - "8888"
+
+volumes:
+  easypos-db:
