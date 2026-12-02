@@ -1,9 +1,5 @@
 import { View, Pressable, useWindowDimensions } from "react-native";
-import { Drawer } from "expo-router/drawer";
-import {
-    DrawerContentScrollView,
-    type DrawerContentComponentProps,
-} from "@react-navigation/drawer";
+import { Drawer, DrawerContentScrollView, type DrawerContentComponentProps } from "expo-router/drawer";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useEffect, useState } from "react";

@@ -242,7 +242,7 @@ export default function BranchesScreen() {
                         keyExtractor={(item) => item.id}
                         renderItem={renderBranch}
                         ItemSeparatorComponent={() => <Separator className="ml-5" />}
-                        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+                        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />}
                         className="mt-4 mx-5 rounded-2xl bg-card border border-border overflow-hidden"
                         contentContainerStyle={{ paddingBottom: 40 }}
                     />

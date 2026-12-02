@@ -1,4 +1,6 @@
-import { DefaultTheme, type Theme } from "@react-navigation/native";
+import { DefaultTheme } from "expo-router";
+
+type Theme = typeof DefaultTheme;
 
 // ── Raw brand palette ──────────────────────────────────────────────
 export const BRAND = {

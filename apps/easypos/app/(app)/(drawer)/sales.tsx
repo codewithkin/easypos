@@ -1,6 +1,7 @@
 import { View, FlatList, Pressable, RefreshControl, useWindowDimensions, ActivityIndicator } from "react-native";
 import { router } from "expo-router";
-import { useNavigation, DrawerActions } from "@react-navigation/native";
+import { DrawerActions } from "@react-navigation/native";
+import { useNavigation } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useState, useMemo, useCallback, useRef } from "react";
@@ -407,7 +408,7 @@ export default function SalesScreen() {
                         keyExtractor={(item) => item.id}
                         renderItem={renderSale}
                         ItemSeparatorComponent={() => <Separator className="ml-5" />}
-                        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+                        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />}
                         onEndReached={() => { if (hasNextPage && !isFetchingNextPage) fetchNextPage(); }}
                         onEndReachedThreshold={0.5}
                         ListFooterComponent={
@@ -415,7 +416,7 @@ export default function SalesScreen() {
                                 <View className="py-4 items-center">
                                     <Text className="text-muted-foreground text-xs">Loading more...</Text>
                                 </View>
-                            ) : null
+                            ) : undefined
                         }
                         contentContainerStyle={{ paddingBottom: 20 }}
                     />

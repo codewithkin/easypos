@@ -137,7 +137,7 @@ export default function CustomerDetailScreen() {
                 keyExtractor={(item) => item.id}
                 renderItem={renderSale}
                 ItemSeparatorComponent={() => <Separator className="ml-5" />}
-                refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+                refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />}
                 contentContainerStyle={{ paddingBottom: 40 }}
                 ListHeaderComponent={() => (
                     <>

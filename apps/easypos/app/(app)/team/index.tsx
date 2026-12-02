@@ -162,7 +162,7 @@ export default function ManageTeamScreen() {
                 <FlatList
                     data={sections}
                     keyExtractor={(item) => item.role}
-                    refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+                    refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />}
                     contentContainerStyle={{ paddingBottom: 40 }}
                     renderItem={({ item: section }) => (
                         <View>

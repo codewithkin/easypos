@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils';
 import { Platform, TextInput, type TextInputProps } from 'react-native';
 
-function Input({ className, ...props }: TextInputProps & React.RefAttributes<TextInput>) {
+function Input({ className, ...props }: TextInputProps & React.RefAttributes<React.ComponentRef<typeof TextInput>>) {
   return (
     <TextInput
       className={cn(

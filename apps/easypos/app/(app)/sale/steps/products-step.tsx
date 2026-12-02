@@ -296,7 +296,7 @@ export function ProductsStep({
                     renderItem={renderProduct}
                     numColumns={numColumns}
                     contentContainerStyle={{ paddingHorizontal: 6, paddingBottom: 120 }}
-                    refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+                    refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />}
                     extraData={cart}
                     ListEmptyComponent={
                         <View className="items-center py-16">

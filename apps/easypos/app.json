@@ -2,7 +2,7 @@
   "expo": {
     "name": "EasyPOS",
     "slug": "easypos",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "scheme": "easypos",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -24,7 +24,7 @@
         "backgroundColor": "#00B25A"
       },
       "package": "com.cvt.easypos",
-      "versionCode": 11,
+      "versionCode": 12,
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.BLUETOOTH",
@@ -60,7 +60,8 @@
           "microphonePermission": false
         }
       ],
-      "react-native-ble-plx"
+      "react-native-ble-plx",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true
@@ -71,7 +72,7 @@
         "projectId": "c68ec085-d12c-4ac8-acd6-7b025900cd91"
       }
     },
-    "runtimeVersion": "1.0.0",
+    "runtimeVersion": "1.1.0",
     "updates": {
       "url": "https://u.expo.dev/c68ec085-d12c-4ac8-acd6-7b025900cd91"
     }

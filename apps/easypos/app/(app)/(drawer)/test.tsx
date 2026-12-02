@@ -8,7 +8,8 @@
 import { useState, useCallback } from "react";
 import { NoPlanGuard } from "@/components/no-plan-guard";
 import { View, ScrollView, Pressable, ActivityIndicator } from "react-native";
-import { useNavigation, DrawerActions } from "@react-navigation/native";
+import { DrawerActions } from "@react-navigation/native";
+import { useNavigation } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 

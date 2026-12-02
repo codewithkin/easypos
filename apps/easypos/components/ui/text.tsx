@@ -71,7 +71,7 @@ function Text({
   ...props
 }: React.ComponentProps<typeof RNText> &
   TextVariantProps &
-  React.RefAttributes<RNText> & {
+  React.RefAttributes<React.ComponentRef<typeof RNText>> & {
     asChild?: boolean;
   }) {
   const textClass = React.useContext(TextClassContext);

@@ -1,6 +1,7 @@
 import { View, ScrollView, Pressable, RefreshControl, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
-import { useNavigation, DrawerActions } from "@react-navigation/native";
+import { DrawerActions } from "@react-navigation/native";
+import { useNavigation } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -132,7 +133,7 @@ export default function DashboardScreen() {
 
                 <ScrollView
                     contentContainerStyle={{ paddingBottom: 40 }}
-                    refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+                    refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />}
                 >
                     {/* ── Greeting ── */}
                     <View className="px-5 pt-4 pb-5">
