@@ -10,9 +10,9 @@ import {
   AccordionContent,
 } from "@/components/ui/accordion";
 import { PLAN_LIMITS } from "@easypos/types";
+import { DOWNLOAD_URL } from "@/lib/site";
 
-const downloadUrl =
-  process.env.NEXT_PUBLIC_EXPO_PRODUCTION_BUILD_URL ?? "#";
+const downloadUrl = DOWNLOAD_URL;
 
 const fadeUp = {
   hidden: { opacity: 0, y: 24 },
@@ -27,23 +27,23 @@ const plans = [
   {
     key: "starter" as const,
     name: "Starter",
-    description: "Perfect for small shops just getting started",
+    description: "One shop with a small team",
     popular: false,
-    cta: "Get started with Starter",
+    cta: "Start free trial",
   },
   {
     key: "growth" as const,
     name: "Growth",
-    description: "For growing businesses that need more power",
+    description: "Busy shops and second locations",
     popular: true,
-    cta: "Upgrade to Growth",
+    cta: "Start free trial",
   },
   {
     key: "enterprise" as const,
     name: "Enterprise",
-    description: "Supercharge your business at scale",
+    description: "Chains and high-volume retail",
     popular: false,
-    cta: "Supercharge with Enterprise",
+    cta: "Start free trial",
   },
 ];
 
@@ -54,7 +54,7 @@ function getFeatures(key: "starter" | "growth" | "enterprise") {
     `${l.products.toLocaleString()} products`,
     `${l.categories} categories`,
     `${l.branches} ${l.branches === 1 ? "branch" : "branches"}`,
-    `${l.monthlyInvoices.toLocaleString()} invoices/month`,
+    `${l.monthlyInvoices.toLocaleString()} sales/month`,
     key === "starter"
       ? "Email support"
       : key === "growth"
@@ -114,8 +114,8 @@ export default function PricingPage() {
               variants={fadeUp}
               transition={{ duration: 0.5 }}
             >
-              Simple, transparent{" "}
-              <span className="text-primary">pricing</span>
+              Pays for itself in{" "}
+              <span className="text-primary">a week</span>
             </motion.h1>
             <motion.p
               className="mt-6 text-lg text-muted-foreground"

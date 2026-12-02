@@ -14,6 +14,7 @@ import {
   SheetClose,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { DOWNLOAD_URL } from "@/lib/site";
 
 const NAV_LINKS = [
   { href: "/", label: "Home" },
@@ -23,8 +24,7 @@ const NAV_LINKS = [
   { href: "/contact", label: "Contact" },
 ] as const;
 
-const downloadUrl =
-  process.env.NEXT_PUBLIC_EXPO_PRODUCTION_BUILD_URL ?? "#";
+const downloadUrl = DOWNLOAD_URL;
 
 export default function Header() {
   const [open, setOpen] = useState(false);

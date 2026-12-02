@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     images: ["/screenshots/sales/new-sale-products.jpg"],
   },
   alternates: {
-    canonical: "https://www.myeasypos.com/features",
+    canonical: "https://easypos.co.zw/features",
   },
 };
 

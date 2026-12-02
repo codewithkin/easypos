@@ -19,9 +19,9 @@ import {
   Check,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DOWNLOAD_URL } from "@/lib/site";
 
-const downloadUrl =
-  process.env.NEXT_PUBLIC_EXPO_PRODUCTION_BUILD_URL ?? "#";
+const downloadUrl = DOWNLOAD_URL;
 
 const fadeUp = {
   hidden: { opacity: 0, y: 24 },
@@ -37,29 +37,29 @@ const features = [
     icon: ShoppingCart,
     title: "Blazing-Fast Checkout",
     description:
-      "Ring up sales in seconds with an intuitive product grid, barcode scanning, and quick cart management. Accept cash, mobile money, and card payments.",
+      "Ring up sales in seconds with a fast product grid and quick cart management. Take cash, EcoCash, OneMoney, swipe or credit — and keep selling even when the network drops.",
     points: [
       "Product grid optimized for speed",
       "Multiple payment methods",
-      "Instant digital receipts",
-      "Barcode scanning support",
+      "Change calculated automatically",
+      "Offline sales that sync later",
     ],
-    image: "/screenshots/sales/new-sale-products.jpg",
-    alt: "EasyPOS new sale screen showing product grid for fast checkout",
+    image: "/screenshots/sales/sale-receipt.jpg",
+    alt: "Completed EasyPOS sale showing items, tendered amount and change",
   },
   {
     icon: Package,
-    title: "Real-Time Inventory",
+    title: "Products & Pricing",
     description:
-      "Know exactly what you have in stock. EasyPOS tracks quantities automatically with every sale and alerts you when products run low.",
+      "Build your catalogue in minutes with photos, SKUs, cost and selling prices. Add extra price levels like wholesale or bulk and choose the right one at checkout.",
     points: [
-      "Auto stock deduction on sale",
-      "Low-stock alerts",
-      "Category organization",
-      "Product history tracking",
+      "Retail, wholesale & custom prices",
+      "Cost price for margin tracking",
+      "Categories & tags",
+      "Product photos",
     ],
     image: "/screenshots/products/products-list.jpg",
-    alt: "EasyPOS product list showing stock levels and low-stock alerts",
+    alt: "EasyPOS product editor with selling, cost and secondary prices",
   },
   {
     icon: BarChart3,
@@ -72,8 +72,8 @@ const features = [
       "Top products ranking",
       "Branch comparison",
     ],
-    image: "/screenshots/dashboard/dashboard-home.jpg",
-    alt: "EasyPOS dashboard showing daily revenue, top products, and sales analytics",
+    image: "/screenshots/dashboard/sales-list.jpg",
+    alt: "EasyPOS dashboard showing today's revenue, total sales and recent sales",
   },
   {
     icon: Users,
@@ -93,26 +93,26 @@ const features = [
     icon: Zap,
     title: "Multi-Branch Operations",
     description:
-      "Run multiple store locations under one account. Track sales and inventory per branch, and manage everything centrally.",
+      "Run multiple store locations under one account. Compare sales per branch, assign staff to each location and manage everything centrally.",
     points: [
-      "Unlimited branch scaling",
+      "Up to 10 branches",
       "Per-branch analytics",
       "Centralized management",
       "Branch-specific staff",
     ],
-    image: "/screenshots/store/store-settings.jpg",
-    alt: "EasyPOS store settings showing branch management and configuration",
+    image: "/screenshots/sales/new-sale-payment.jpg",
+    alt: "EasyPOS branch management screen",
   },
   {
     icon: Receipt,
     title: "Digital & Printed Receipts",
     description:
-      "Generate receipts instantly. Print via Bluetooth thermal printers or share digitally. Customize your receipt header and footer.",
+      "Print receipts on Bluetooth thermal printers — EasyPOS remembers your printer so every sale prints with one tap. Each receipt carries a QR code anyone can scan to verify it.",
     points: [
       "Bluetooth thermal printing",
-      "Digital receipt sharing",
-      "Custom receipt header/footer",
-      "Logo branding",
+      "Remembers your printer",
+      "QR-verified receipts",
+      "Custom receipt header & footer",
     ],
     image: "/screenshots/sales/sale-receipt.jpg",
     alt: "EasyPOS receipt showing itemized sale with totals and payment details",
@@ -142,8 +142,8 @@ const extraFeatures = [
   },
   {
     icon: Shield,
-    title: "Secure & Encrypted",
-    description: "All data is encrypted in transit and at rest. Your business data is safe.",
+    title: "Secure & Backed Up",
+    description: "Data travels over encrypted connections and lives in the cloud, not just on one phone.",
   },
   {
     icon: Users,

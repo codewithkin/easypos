@@ -8,9 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { API_URL, DOWNLOAD_URL } from "@/lib/site";
 
-const downloadUrl =
-  process.env.NEXT_PUBLIC_EXPO_PRODUCTION_BUILD_URL ?? "#";
+const downloadUrl = DOWNLOAD_URL;
 
 const fadeUp = {
   hidden: { opacity: 0, y: 24 },
@@ -134,7 +134,7 @@ export default function ContactPage() {
                     e.preventDefault();
                     setLoading(true);
                     try {
-                      const response = await fetch("/api/contact", {
+                      const response = await fetch(`${API_URL}/api/contact`, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify(formData),
@@ -142,7 +142,8 @@ export default function ContactPage() {
                       if (response.ok) {
                         setSubmitted(true);
                       } else {
-                        alert("Failed to send message. Please try again.");
+                        const body = await response.json().catch(() => null);
+                        alert(body?.error ?? "Failed to send message. Please try again.");
                       }
                     } catch (error) {
                       alert("Error sending message. Please try again.");
@@ -268,7 +269,7 @@ export default function ContactPage() {
                 <div className="flex aspect-[4/3] items-center justify-center overflow-hidden bg-gradient-to-br from-primary/5 to-primary/10 p-4">
                   <div className="relative h-full w-full max-w-[240px]">
                     <Image
-                      src="/screenshots/dashboard/dashboard-home.jpg"
+                      src="/screenshots/dashboard/sales-list.jpg"
                       alt="EasyPOS dashboard showing sales and business metrics"
                       fill
                       className="object-cover object-top rounded-2xl"

@@ -13,9 +13,9 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DOWNLOAD_URL } from "@/lib/site";
 
-const downloadUrl =
-  process.env.NEXT_PUBLIC_EXPO_PRODUCTION_BUILD_URL ?? "#";
+const downloadUrl = DOWNLOAD_URL;
 
 const fadeUp = {
   hidden: { opacity: 0, y: 24 },

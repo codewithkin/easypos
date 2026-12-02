@@ -12,16 +12,16 @@ const inter = Inter({
   display: "swap",
 });
 
-const siteUrl = "https://www.myeasypos.com";
+const siteUrl = "https://easypos.co.zw";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "EasyPOS — Simple Point of Sale for Zimbabwean Businesses",
+    default: "EasyPOS — The phone POS that shows you every sale",
     template: "%s | EasyPOS",
   },
   description:
-    "EasyPOS is a mobile-first point-of-sale app built for Zimbabwean businesses of all sizes. Manage sales, inventory, team, and receipts — no training needed.",
+    "Turn your Android phone into a till. Fast checkout, Bluetooth receipt printing, offline sales and per-cashier tracking for Zimbabwean shops. Free 3-day trial.",
   keywords: [
     "POS Zimbabwe",
     "point of sale Zimbabwe",
@@ -42,12 +42,12 @@ export const metadata: Metadata = {
     locale: "en_ZW",
     url: siteUrl,
     siteName: "EasyPOS",
-    title: "EasyPOS — Simple Point of Sale for Zimbabwean Businesses",
+    title: "EasyPOS — The phone POS that shows you every sale",
     description:
       "A mobile POS app built for Zimbabwean businesses. No training needed, no expensive hardware. Just download and start selling.",
     images: [
       {
-        url: "/screenshots/dashboard/dashboard-home.jpg",
+        url: "/screenshots/dashboard/sales-list.jpg",
         width: 1080,
         height: 2340,
         alt: "EasyPOS dashboard showing daily sales and business metrics",
@@ -56,10 +56,10 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "EasyPOS — Simple Point of Sale for Zimbabwean Businesses",
+    title: "EasyPOS — The phone POS that shows you every sale",
     description:
       "A mobile POS app built for Zimbabwean businesses. No training needed, no expensive hardware. Just download and start selling.",
-    images: ["/screenshots/dashboard/dashboard-home.jpg"],
+    images: ["/screenshots/dashboard/sales-list.jpg"],
     creator: "@kinzinzombe",
   },
   robots: {
