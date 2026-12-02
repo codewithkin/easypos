@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { getPresignedUploadUrl, generateKey } from "@easypos/uploads";
+import { features } from "@easypos/env/server";
+import { AppError } from "../lib/errors.js";
 import { zBody } from "../lib/validate.js";
 
 const ALLOWED_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
@@ -24,6 +26,10 @@ const uploads = new Hono()
       folder: AllowedFolder;
       contentType: AllowedContentType;
     };
+
+    if (!features.uploads) {
+      throw new AppError(503, "Image uploads are not available on this server yet.");
+    }
 
     const key = generateKey(folder, contentType);
     const result = await getPresignedUploadUrl({ key, contentType });

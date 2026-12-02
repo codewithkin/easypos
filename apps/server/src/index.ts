@@ -3,6 +3,7 @@ import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 import { swaggerUI } from "@hono/swagger-ui";
 import { handleError } from "./lib/errors.js";
+import { env, features } from "@easypos/env/server";
 
 import auth from "./routes/auth.js";
 import branches from "./routes/branches.js";
@@ -32,7 +33,9 @@ const app = new Hono()
     }),
   )
   .onError(handleError)
-  .get("/health", (c) => c.json({ status: "ok", timestamp: new Date().toISOString() }))
+  .get("/health", (c) =>
+    c.json({ status: "ok", timestamp: new Date().toISOString(), features }),
+  )
   .get("/doc", swaggerUI({ url: "/api/openapi.json" }))
   .get("/openapi.json", (c) => {
     return c.json({
@@ -44,6 +47,10 @@ const app = new Hono()
       },
       servers: [
         { 
+          url: env.APP_URL.replace("://", "://api."),
+          description: "Production",
+        },
+        {
           url: "http://localhost:8889",
           description: "Development Server",
         },
@@ -183,4 +190,10 @@ const app = new Hono()
   .route("/contact", contact);
 
 export type AppType = typeof app;
-export default app;
+
+console.log(`[server] EasyPOS API listening on :${env.PORT}`);
+
+export default {
+  port: env.PORT,
+  fetch: app.fetch,
+};

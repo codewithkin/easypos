@@ -1,15 +1,22 @@
 import nodemailer from "nodemailer";
 import type { SendMailOptions } from "nodemailer";
-import { env } from "@easypos/env/server";
+import { env, features } from "@easypos/env/server";
 
 // ── Transporter ────────────────────────────────────────────────────
+// Null when SMTP isn't configured: emails are skipped with a warning.
 
-const transporter = nodemailer.createTransport({
-  host: env.SMTP_HOST,
-  port: env.SMTP_PORT,
-  secure: env.SMTP_PORT === 465,
-  auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
-});
+const transporter = features.email
+  ? nodemailer.createTransport({
+      host: env.SMTP_HOST,
+      port: env.SMTP_PORT,
+      secure: env.SMTP_PORT === 465,
+      auth: { user: env.SMTP_USER!, pass: env.SMTP_PASS! },
+    })
+  : null;
+
+if (!transporter) {
+  console.warn("[email] SMTP is not configured — outgoing emails are disabled.");
+}
 
 // ── Generic sendEmail function ─────────────────────────────────────
 
@@ -35,6 +42,11 @@ export async function sendEmail(opts: {
     bcc: opts.bcc,
     attachments: opts.attachments,
   };
+
+  if (!transporter) {
+    console.warn(`[email] Skipped "${opts.subject}" — SMTP not configured.`);
+    return null;
+  }
 
   try {
     const info = await transporter.sendMail(mailOptions);
@@ -148,8 +160,7 @@ export async function sendInviteEmail(opts: {
     </a>
   `;
 
-  await transporter.sendMail({
-    from: env.SMTP_FROM,
+  await sendEmail({
     to: opts.to,
     subject: `You've been invited to ${opts.orgName} on EasyPOS`,
     html: baseTemplate(content),
@@ -182,8 +193,7 @@ export async function sendPasswordResetEmail(opts: {
     </p>
   `;
 
-  await transporter.sendMail({
-    from: env.SMTP_FROM,
+  await sendEmail({
     to: opts.to,
     subject: `Your EasyPOS password reset code: ${opts.code}`,
     html: baseTemplate(content),
@@ -256,8 +266,7 @@ export async function sendTrialWelcomeEmail(opts: {
     </p>
   `;
 
-  await transporter.sendMail({
-    from: env.SMTP_FROM,
+  await sendEmail({
     to: opts.to,
     subject: `Welcome to EasyPOS — Your ${opts.trialPlan} trial is active!`,
     html: baseTemplate(content),
@@ -348,8 +357,7 @@ export async function sendSubscriptionInvoiceEmail(opts: {
     </p>
   `;
 
-  await transporter.sendMail({
-    from: env.SMTP_FROM,
+  await sendEmail({
     to: opts.to,
     subject: `EasyPOS Invoice — ${opts.planName} Plan ($${opts.amount})`,
     html: baseTemplate(content),

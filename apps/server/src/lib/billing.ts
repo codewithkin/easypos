@@ -1,4 +1,14 @@
-import { env } from "@easypos/env/server";
+import { env, features } from "@easypos/env/server";
+import { AppError } from "./errors.js";
+
+function assertPaymentsConfigured() {
+  if (!features.payments) {
+    throw new AppError(
+      503,
+      "Online payments are not available right now. Please contact support to activate your plan.",
+    );
+  }
+}
 
 /**
  * Paynow payment gateway client.
@@ -33,17 +43,18 @@ export async function initiatePaynowPayment(options: {
   amount: number;
   description: string;
 }): Promise<PaynowInitResponse> {
+  assertPaymentsConfigured();
   const { reference, email, amount, description } = options;
 
   // Build the Paynow form data
   const values: Record<string, string> = {
-    id: env.PAYNOW_INTEGRATION_ID,
+    id: env.PAYNOW_INTEGRATION_ID!,
     reference,
     amount: amount.toFixed(2),
     additionalinfo: description,
     // returnurl: HTTP endpoint on server that will redirect to deep link
     returnurl: `${env.PAYNOW_RETURN_URL}?reference=${reference}`,
-    resulturl: env.PAYNOW_RESULT_URL,
+    resulturl: env.PAYNOW_RESULT_URL!,
     authemail: email,
     status: "Message",
   };

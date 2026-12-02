@@ -3,11 +3,19 @@ import { Hono } from "hono";
 import db from "@easypos/db";
 import { PLAN_LIMITS, type Plan } from "@easypos/types";
 import { z } from "zod";
+import { timingSafeEqual } from "node:crypto";
 import { getBillingLockState } from "../lib/billing-lock.js";
 
 const router = new Hono();
 
-const ADMIN_PASSWORD = env.ADMIN_SETUP_PASSWORD;
+/** Constant-time check; admin endpoints are disabled when ADMIN_SETUP_PASSWORD is unset. */
+function isValidAdminPassword(candidate: string): boolean {
+  const expected = env.ADMIN_SETUP_PASSWORD;
+  if (!expected) return false;
+  const a = Buffer.from(candidate);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 const manualSetupSchema = z.object({
   password: z.string().min(1, "Password is required"),
@@ -135,7 +143,7 @@ router.post("/setup-plan", async (c) => {
     const parsed = manualSetupSchema.parse(body);
 
     // Verify password
-    if (parsed.password !== ADMIN_PASSWORD) {
+    if (!isValidAdminPassword(parsed.password)) {
       return c.json({ 
         error: "Authentication failed",
         details: "Invalid password provided. Ensure the password is correct and case-sensitive.",
@@ -251,7 +259,7 @@ router.post("/setup-monthly-paid", async (c) => {
     const body = await c.req.json();
     const parsed = manualMonthlyPaidSchema.parse(body);
 
-    if (parsed.password !== ADMIN_PASSWORD) {
+    if (!isValidAdminPassword(parsed.password)) {
       return c.json(
         {
           error: "Authentication failed",

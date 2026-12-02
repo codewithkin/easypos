@@ -4,10 +4,11 @@
   "main": "src/index.ts",
   "scripts": {
     "build": "tsdown",
-    "check-types": "tsc -b",
+    "check-types": "tsc --noEmit",
     "compile": "bun build --compile --minify --sourcemap --bytecode ./src/index.ts --outfile server",
-    "dev": "PORT=8889 bun run --hot src/index.ts",
-    "start": "PORT=8889 bun run dist/index.mjs"
+    "dev": "bun run --hot src/index.ts",
+    "start": "bun run dist/index.mjs",
+    "seed": "bun run src/seed.ts"
   },
   "dependencies": {
     "@easypos/db": "workspace:*",

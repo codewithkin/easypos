@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { sendEmail } from "../lib/email.js";
 import { zBody } from "../lib/validate.js";
 import { z } from "zod";
+import { env, features } from "@easypos/env/server";
 
 const contactSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -19,12 +20,19 @@ const app = new Hono();
  * Send a contact form submission email
  */
 app.post("/", zBody(contactSchema), async (c) => {
+  if (!features.email) {
+    return c.json(
+      { error: "Our contact form is temporarily unavailable. Please reach us on WhatsApp or email instead." },
+      503,
+    );
+  }
+
   try {
     const { name, email, subject, message } = c.req.valid("json") as ContactForm;
 
     // Send email to support inbox
     await sendEmail({
-      to: "kinzinzombe07@gmail.com",
+      to: env.CONTACT_INBOX ?? env.ROOT_USER_EMAIL ?? "support@easypos.co.zw",
       subject: `New Contact Form Submission: ${subject}`,
       html: `
         <h2>New Contact Form Submission</h2>
