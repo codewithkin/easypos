@@ -62,6 +62,8 @@ On start the API applies Prisma migrations and seeds a root ADMIN user from
 SMTP, Paynow and Cloudflare R2 are optional — those features report "not available"
 until their keys are set. `GET /api/health` lists which are enabled.
 
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for every environment variable and where to get it.
+
 ## Project Structure
 
 ```
