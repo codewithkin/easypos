@@ -27,11 +27,10 @@ export const env = createEnv({
     // Password for /api/admin/* manual setup endpoints. Endpoints are disabled when unset.
     ADMIN_SETUP_PASSWORD: z.string().min(12).optional(),
 
-    // Paynow payment gateway
+    // Paynow payment gateway — only the integration ID + key are needed.
+    // Result/return URLs are fixed in apps/server/src/lib/billing.ts.
     PAYNOW_INTEGRATION_ID: z.string().min(1).optional(),
     PAYNOW_INTEGRATION_KEY: z.string().min(1).optional(),
-    PAYNOW_RESULT_URL: z.string().url().optional(),
-    PAYNOW_RETURN_URL: z.string().min(1).optional(), // Can be deep link (easypos://) or HTTP URL
 
     // Cloudflare R2 (S3-compatible) for image uploads
     R2_ACCOUNT_ID: z.string().min(1).optional(),
@@ -54,12 +53,7 @@ export const env = createEnv({
 
 export const features = {
   email: Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS),
-  payments: Boolean(
-    env.PAYNOW_INTEGRATION_ID &&
-      env.PAYNOW_INTEGRATION_KEY &&
-      env.PAYNOW_RESULT_URL &&
-      env.PAYNOW_RETURN_URL,
-  ),
+  payments: Boolean(env.PAYNOW_INTEGRATION_ID && env.PAYNOW_INTEGRATION_KEY),
   uploads: Boolean(
     env.R2_ACCOUNT_ID &&
       env.R2_ACCESS_KEY_ID &&

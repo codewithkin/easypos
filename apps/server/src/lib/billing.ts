@@ -1,6 +1,17 @@
 import { env, features } from "@easypos/env/server";
 import { AppError } from "./errors.js";
 
+/**
+ * Fixed Paynow URLs — nothing to configure besides the integration ID and key.
+ *  - resulturl: Paynow's server-to-server status update (optional; payments are also
+ *    confirmed by polling the poll URL from the app's confirm screen).
+ *  - returnurl: where the customer's browser goes after paying; it redirects back
+ *    into the EasyPOS app.
+ */
+const PAYNOW_API_BASE = "https://api.easypos.co.zw/api";
+const PAYNOW_RESULT_URL = `${PAYNOW_API_BASE}/billing/webhook`;
+const PAYNOW_RETURN_URL = `${PAYNOW_API_BASE}/billing/callback`;
+
 function assertPaymentsConfigured() {
   if (!features.payments) {
     throw new AppError(
@@ -53,8 +64,8 @@ export async function initiatePaynowPayment(options: {
     amount: amount.toFixed(2),
     additionalinfo: description,
     // returnurl: HTTP endpoint on server that will redirect to deep link
-    returnurl: `${env.PAYNOW_RETURN_URL}?reference=${reference}`,
-    resulturl: env.PAYNOW_RESULT_URL!,
+    returnurl: `${PAYNOW_RETURN_URL}?reference=${encodeURIComponent(reference)}`,
+    resulturl: PAYNOW_RESULT_URL,
     authemail: email,
     status: "Message",
   };

@@ -41,8 +41,6 @@ compose file). Changing them needs a **Redeploy**.
 | Variable | Where to get it |
 |---|---|
 | `PAYNOW_INTEGRATION_ID`, `PAYNOW_INTEGRATION_KEY` | paynow.co.zw → sign in → *Receive Payments → Other Integrations → Create Shop* (type "3rd party / website"). The ID and key are shown (key is also emailed). New integrations start in test mode — ask Paynow support to activate live. |
-| `PAYNOW_RESULT_URL` | `https://api.easypos.co.zw/api/billing/webhook` |
-| `PAYNOW_RETURN_URL` | `https://api.easypos.co.zw/api/billing/callback` |
 
 **Image uploads (Cloudflare R2)** — product photos and shop logos.
 
