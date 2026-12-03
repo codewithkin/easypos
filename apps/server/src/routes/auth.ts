@@ -8,7 +8,7 @@ import {
   resetPasswordRequestSchema,
 } from "@easypos/types";
 import { slugify } from "@easypos/utils";
-import { signAccessToken, signRefreshToken, getRefreshTokenExpiry } from "../lib/jwt.js";
+import { signAccessToken, signRefreshToken, getRefreshTokenExpiry, verifyAccessToken } from "../lib/jwt.js";
 import { hashPassword, verifyPassword } from "../lib/password.js";
 import { zBody } from "../lib/validate.js";
 import type { Env } from "../lib/context.js";
@@ -16,6 +16,22 @@ import { authMiddleware } from "../middleware/auth.js";
 import { sendPasswordResetEmail, sendTrialWelcomeEmail } from "../lib/email.js";
 import { PLAN_LIMITS } from "@easypos/types";
 import { createSlug } from "../lib/slug.js";
+import { randomInt } from "node:crypto";
+import { clientIp, hit, reset as resetLimit, tooManyRequests } from "../lib/rate-limit.js";
+
+const FIFTEEN_MIN = 15 * 60 * 1000;
+/** How long a rotated refresh token keeps working, so a lost response on a bad network doesn't log the user out. */
+const REFRESH_REUSE_GRACE_MS = 60 * 1000;
+
+const normalizeEmail = (email: string) => email.trim().toLowerCase();
+
+/** Case-insensitive lookup so "Kin@Shop.com" and "kin@shop.com" are the same account. */
+function findUserByEmail<T extends object>(email: string, include?: T) {
+  return db.user.findFirst({
+    where: { email: { equals: normalizeEmail(email), mode: "insensitive" } },
+    ...(include ? { include } : {}),
+  }) as any;
+}
 
 function userToResponse(user: any, org: any, branch: any) {
   return {
@@ -57,9 +73,10 @@ const auth = new Hono<Env>()
 
   // ── Register (create org + owner) ──────────────────────────────
   .post("/register", zBody(registerRequestSchema), async (c) => {
-    const { orgName, email, password, name, logoUrl, trialPlan } = c.req.valid("json");
+    const { orgName, password, name, logoUrl, trialPlan } = c.req.valid("json");
+    const email = normalizeEmail(c.req.valid("json").email);
 
-    const existingUser = await db.user.findUnique({ where: { email } });
+    const existingUser = await findUserByEmail(email);
     if (existingUser) {
       return c.json({ error: "Email already in use" }, 409);
     }
@@ -148,20 +165,27 @@ const auth = new Hono<Env>()
 
   // ── Login ──────────────────────────────────────────────────────
   .post("/login", zBody(loginRequestSchema), async (c) => {
-    const { email, password } = c.req.valid("json");
+    const { password } = c.req.valid("json");
+    const email = normalizeEmail(c.req.valid("json").email);
 
-    const user = await db.user.findUnique({
-      where: { email },
-      include: { org: true, branch: true },
-    });
+    const ip = clientIp(c);
+    const perAccount = hit(`login:${email}:${ip}`, 8, FIFTEEN_MIN);
+    const perIp = hit(`login-ip:${ip}`, 40, FIFTEEN_MIN);
+    if (!perAccount.allowed || !perIp.allowed) {
+      return tooManyRequests(c, Math.max(perAccount.retryAfterSec, perIp.retryAfterSec));
+    }
+
+    const user = await findUserByEmail(email, { org: true, branch: true });
 
     if (!user || !(await verifyPassword(password, user.passwordHash))) {
-      return c.json({ error: "Invalid email or password" }, 401);
+      return c.json({ error: "Incorrect email or password" }, 401);
     }
 
     if (!user.isActive) {
-      return c.json({ error: "Account is deactivated" }, 403);
+      return c.json({ error: "This account has been deactivated. Ask your store admin to re-activate it." }, 403);
     }
+
+    resetLimit(`login:${email}:${ip}`);
 
     const accessToken = await signAccessToken({
       userId: user.id,
@@ -185,21 +209,34 @@ const auth = new Hono<Env>()
   // ── Refresh Token ──────────────────────────────────────────────
   .post("/refresh", zBody(refreshTokenRequestSchema), async (c) => {
     const { refreshToken } = c.req.valid("json");
+    const now = new Date();
 
     const stored = await db.refreshToken.findUnique({
       where: { token: refreshToken },
       include: { user: { include: { org: true, branch: true } } },
     });
 
-    if (!stored || stored.expiresAt < new Date()) {
-      if (stored) await db.refreshToken.delete({ where: { id: stored.id } });
-      return c.json({ error: "Invalid or expired refresh token" }, 401);
+    if (!stored || stored.expiresAt < now) {
+      if (stored) await db.refreshToken.deleteMany({ where: { id: stored.id } });
+      return c.json({ error: "Your session has expired. Please sign in again." }, 401);
     }
 
     const { user } = stored;
+    if (!user.isActive) {
+      await db.refreshToken.deleteMany({ where: { userId: user.id } });
+      return c.json({ error: "This account has been deactivated." }, 401);
+    }
 
-    // Rotate refresh token
-    await db.refreshToken.delete({ where: { id: stored.id } });
+    // Rotate: the old token stays valid for a short grace period instead of being
+    // deleted outright, so a response lost on a flaky connection (or two refreshes
+    // racing) doesn't sign the user out.
+    const graceUntil = new Date(now.getTime() + REFRESH_REUSE_GRACE_MS);
+    await db.refreshToken.updateMany({
+      where: { id: stored.id, expiresAt: { gt: graceUntil } },
+      data: { expiresAt: graceUntil },
+    });
+    // Housekeeping: drop this user's long-expired tokens.
+    await db.refreshToken.deleteMany({ where: { userId: user.id, expiresAt: { lt: now } } });
 
     const newAccessToken = await signAccessToken({
       userId: user.id,
@@ -221,19 +258,46 @@ const auth = new Hono<Env>()
   })
 
   // ── Logout ─────────────────────────────────────────────────────
-  .post("/logout", authMiddleware, async (c) => {
-    const userId = c.get("userId");
-    await db.refreshToken.deleteMany({ where: { userId } });
+  // Revokes this device's refresh token. Works even when the access token has
+  // already expired. Send { allDevices: true } with a valid access token to sign
+  // out everywhere.
+  .post("/logout", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { refreshToken?: unknown; allDevices?: unknown };
+    if (typeof body.refreshToken === "string" && body.refreshToken.length > 0) {
+      await db.refreshToken.deleteMany({ where: { token: body.refreshToken } });
+    }
+
+    if (body.allDevices === true) {
+      const header = c.req.header("Authorization");
+      if (header?.startsWith("Bearer ")) {
+        try {
+          const { userId } = await verifyAccessToken(header.slice(7));
+          await db.refreshToken.deleteMany({ where: { userId } });
+        } catch {
+          // invalid access token: only this device's token was revoked
+        }
+      }
+    }
+
     return c.json({ message: "Logged out successfully" });
   })
 
   // ── Forgot Password ────────────────────────────────────────────
   .post("/forgot-password", zBody(forgotPasswordRequestSchema), async (c) => {
-    const { email } = c.req.valid("json");
-    const user = await db.user.findUnique({ where: { email } });
+    const email = normalizeEmail(c.req.valid("json").email);
 
-    if (user) {
-      const code = Math.random().toString().slice(2, 8);
+    const limit = hit(`forgot:${email}`, 5, 60 * 60 * 1000);
+    if (!limit.allowed) return tooManyRequests(c, limit.retryAfterSec);
+
+    const user = await findUserByEmail(email);
+
+    if (user && user.isActive) {
+      const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
+      // Only the newest code is valid.
+      await db.passwordReset.updateMany({
+        where: { userId: user.id, usedAt: null },
+        data: { usedAt: new Date() },
+      });
       await db.passwordReset.create({
         data: {
           code,
@@ -251,17 +315,30 @@ const auth = new Hono<Env>()
 
   // ── Reset Password ─────────────────────────────────────────────
   .post("/reset-password", zBody(resetPasswordRequestSchema), async (c) => {
-    const { email, code, newPassword } = c.req.valid("json");
+    const { code, newPassword } = c.req.valid("json");
+    const email = normalizeEmail(c.req.valid("json").email);
 
-    const user = await db.user.findUnique({ where: { email } });
-    if (!user) return c.json({ error: "Invalid reset request" }, 400);
+    const attempts = hit(`reset:${email}`, 5, FIFTEEN_MIN);
+    if (!attempts.allowed) return tooManyRequests(c, attempts.retryAfterSec);
+
+    const user = await findUserByEmail(email);
+    if (!user) return c.json({ error: "That code is incorrect or has expired." }, 400);
 
     const reset = await db.passwordReset.findFirst({
-      where: { userId: user.id, code, usedAt: null, expiresAt: { gt: new Date() } },
+      where: { userId: user.id, code: code.trim(), usedAt: null, expiresAt: { gt: new Date() } },
       orderBy: { createdAt: "desc" },
     });
 
-    if (!reset) return c.json({ error: "Invalid or expired reset code" }, 400);
+    if (!reset) {
+      // Too many wrong guesses burns the outstanding code.
+      if (!hit(`reset-fail:${email}`, 4, FIFTEEN_MIN).allowed) {
+        await db.passwordReset.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: new Date() } });
+        return c.json({ error: "Too many wrong codes. Request a new code and try again." }, 400);
+      }
+      return c.json({ error: "That code is incorrect or has expired." }, 400);
+    }
+    resetLimit(`reset:${email}`);
+    resetLimit(`reset-fail:${email}`);
 
     const passwordHash = await hashPassword(newPassword);
 

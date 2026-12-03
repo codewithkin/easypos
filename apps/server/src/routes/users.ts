@@ -71,7 +71,8 @@ const users = new Hono<Env>()
       const orgId = c.get("orgId");
       const currentRole = c.get("role");
       const currentUserId = c.get("userId");
-      const { email, name, role, branchId } = c.req.valid("json");
+      const { name, role, branchId } = c.req.valid("json");
+      const email = c.req.valid("json").email.trim().toLowerCase();
 
       // Managers can only invite staff
       if (currentRole === "MANAGER" && role !== "STAFF") {
@@ -84,7 +85,7 @@ const users = new Hono<Env>()
         return c.json({ error: userCheck.reason }, 403);
       }
 
-      const existing = await db.user.findUnique({ where: { email } });
+      const existing = await db.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } } });
       if (existing) return c.json({ error: "Email already in use" }, 409);
 
       // Generate a secure temporary password
@@ -135,7 +136,8 @@ const users = new Hono<Env>()
   .post("/", requireRole("ADMIN", "MANAGER"), zBody(createUserRequestSchema), async (c) => {
     const orgId = c.get("orgId");
     const currentRole = c.get("role");
-    const { email, password, name, role, branchId } = c.req.valid("json");
+    const { password, name, role, branchId } = c.req.valid("json");
+    const email = c.req.valid("json").email.trim().toLowerCase();
 
     // Managers can only create staff accounts
     if (currentRole === "MANAGER" && role !== "STAFF") {
@@ -148,7 +150,7 @@ const users = new Hono<Env>()
       return c.json({ error: userCheck.reason }, 403);
     }
 
-    const existing = await db.user.findUnique({ where: { email } });
+    const existing = await db.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } } });
     if (existing) return c.json({ error: "Email already in use" }, 409);
 
     const passwordHash = await hashPassword(password);
@@ -171,12 +173,30 @@ const users = new Hono<Env>()
     const existing = await db.user.findFirst({ where: { id, orgId } });
     if (!existing) return c.json({ error: "User not found" }, 404);
 
-    // Managers cannot promote someone to Admin or Manager
-    if (currentRole === "MANAGER" && data.role && data.role !== "STAFF") {
-      return c.json({ error: "Managers can only assign Staff role" }, 403);
+    // Managers can only manage Staff accounts, and only assign the Staff role
+    if (currentRole === "MANAGER") {
+      if (existing.role !== "STAFF") {
+        return c.json({ error: "Managers can only edit Staff accounts" }, 403);
+      }
+      if (data.role && data.role !== "STAFF") {
+        return c.json({ error: "Managers can only assign Staff role" }, 403);
+      }
+    }
+
+    // Nobody can demote or deactivate themselves (avoids locking the shop out)
+    if (id === c.get("userId")) {
+      if ((data.role && data.role !== existing.role) || data.isActive === false) {
+        return c.json({ error: "You can't change your own role or deactivate yourself" }, 400);
+      }
     }
 
     const user = await db.user.update({ where: { id }, data, select: USER_SELECT });
+
+    // Role/branch/active changes take effect on the next sign-in or refresh
+    if (data.isActive === false || (data.role && data.role !== existing.role) || data.branchId !== undefined) {
+      await db.refreshToken.deleteMany({ where: { userId: id } });
+    }
+
     return c.json(user);
   })
 
@@ -192,6 +212,14 @@ const users = new Hono<Env>()
 
     const existing = await db.user.findFirst({ where: { id, orgId } });
     if (!existing) return c.json({ error: "User not found" }, 404);
+
+    const salesCount = await db.sale.count({ where: { cashierId: id } });
+    if (salesCount > 0) {
+      return c.json(
+        { error: "This person has recorded sales, so their account can't be deleted. Deactivate it instead." },
+        409,
+      );
+    }
 
     await db.user.delete({ where: { id } });
     return c.json({ message: "User deleted" });

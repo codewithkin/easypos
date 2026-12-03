@@ -1,3 +1,4 @@
+import { requireRole } from "../middleware/rbac.js";
 import { Hono } from "hono";
 import db from "@easypos/db";
 import { paginationQuerySchema } from "@easypos/types";
@@ -115,7 +116,7 @@ const customers = new Hono<Env>()
   })
 
   // ── Delete customer ───────────────────────────────────────────
-  .delete("/:id", async (c) => {
+  .delete("/:id", requireRole("ADMIN", "MANAGER"), async (c) => {
     const orgId = c.get("orgId");
     const id = c.req.param("id");
 

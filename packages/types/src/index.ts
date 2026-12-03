@@ -190,14 +190,14 @@ export type AuthUser = z.infer<typeof authUserSchema>;
 // ── API Request Schemas ────────────────────────────────────────────
 
 export const loginRequestSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().email(),
   password: z.string().min(6),
 });
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 
 export const registerRequestSchema = z.object({
   orgName: z.string().min(2),
-  email: z.string().email(),
+  email: z.string().trim().email(),
   password: z.string().min(6),
   name: z.string().min(2),
   logoUrl: z.string().url().optional(),
@@ -211,12 +211,12 @@ export const refreshTokenRequestSchema = z.object({
 export type RefreshTokenRequest = z.infer<typeof refreshTokenRequestSchema>;
 
 export const forgotPasswordRequestSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().email(),
 });
 export type ForgotPasswordRequest = z.infer<typeof forgotPasswordRequestSchema>;
 
 export const resetPasswordRequestSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().email(),
   code: z.string().min(6).max(6),
   newPassword: z.string().min(6),
 });
@@ -235,7 +235,7 @@ export const updateBranchRequestSchema = createBranchRequestSchema.partial().ext
 export type UpdateBranchRequest = z.infer<typeof updateBranchRequestSchema>;
 
 export const createUserRequestSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().email(),
   password: z.string().min(6),
   name: z.string().min(2),
   role: z.enum(["MANAGER", "STAFF"]),
@@ -252,7 +252,7 @@ export const updateUserRequestSchema = z.object({
 export type UpdateUserRequest = z.infer<typeof updateUserRequestSchema>;
 
 export const inviteUserRequestSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().email(),
   name: z.string().min(2),
   role: z.enum(["MANAGER", "STAFF"]),
   branchId: z.string().optional(),

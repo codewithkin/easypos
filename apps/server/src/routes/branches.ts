@@ -90,6 +90,17 @@ const branches = new Hono<Env>()
     const existing = await db.branch.findFirst({ where: { id, orgId } });
     if (!existing) return c.json({ error: "Branch not found" }, 404);
 
+    const [salesCount, branchCount] = await Promise.all([
+      db.sale.count({ where: { branchId: id } }),
+      db.branch.count({ where: { orgId } }),
+    ]);
+    if (branchCount <= 1) {
+      return c.json({ error: "You need at least one branch." }, 400);
+    }
+    if (salesCount > 0) {
+      return c.json({ error: "This branch has sales history, so it can't be deleted. Mark it inactive instead." }, 409);
+    }
+
     await db.branch.delete({ where: { id } });
     return c.json({ message: "Branch deleted" });
   });
