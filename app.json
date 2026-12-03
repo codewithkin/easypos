@@ -2,11 +2,12 @@
   "expo": {
     "extra": {
       "eas": {
-        "projectId": "c68ec085-d12c-4ac8-acd6-7b025900cd91"
+        "projectId": "f4e9fc7a-b2a8-447a-b3bb-f3ae5e9ea566"
       }
     },
     "android": {
       "package": "com.cvt.easypos"
-    }
+    },
+    "owner": "codewithkin"
   }
 }

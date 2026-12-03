@@ -21,11 +21,12 @@
       "package": "com.cvt.easypos",
       "versionCode": 12,
       "permissions": [
-        "android.permission.CAMERA",
         "android.permission.BLUETOOTH",
         "android.permission.BLUETOOTH_ADMIN",
         "android.permission.BLUETOOTH_CONNECT",
-        "android.permission.BLUETOOTH_SCAN"
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA"
       ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO"
@@ -86,14 +87,19 @@
       "typedRoutes": true
     },
     "extra": {
-      "router": {},
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
       "eas": {
-        "projectId": "c68ec085-d12c-4ac8-acd6-7b025900cd91"
+        "projectId": "f4e9fc7a-b2a8-447a-b3bb-f3ae5e9ea566"
       }
     },
     "runtimeVersion": "1.1.0",
+    "owner": "codewithkin",
     "updates": {
-      "url": "https://u.expo.dev/c68ec085-d12c-4ac8-acd6-7b025900cd91"
+      "url": "https://u.expo.dev/f4e9fc7a-b2a8-447a-b3bb-f3ae5e9ea566"
     }
   }
 }
