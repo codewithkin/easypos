@@ -8,18 +8,22 @@
       "developmentClient": true,
       "distribution": "internal",
       "env": {
-        "EXPO_USE_FAST_RESOLVER": "true"
+        "EXPO_USE_FAST_RESOLVER": "true",
+        "EXPO_PUBLIC_SERVER_URL": "https://api.easypos.co.zw",
+        "EXPO_PUBLIC_WEB_URL": "https://easypos.co.zw"
       },
-      "node": "20.19.0",
-      "resourceClass": "default"
+      "resourceClass": "default",
+      "bun": "1.3.5"
     },
     "preview": {
       "distribution": "internal",
       "env": {
-        "EXPO_USE_FAST_RESOLVER": "true"
+        "EXPO_USE_FAST_RESOLVER": "true",
+        "EXPO_PUBLIC_SERVER_URL": "https://api.easypos.co.zw",
+        "EXPO_PUBLIC_WEB_URL": "https://easypos.co.zw"
       },
-      "node": "20.19.0",
-      "resourceClass": "default"
+      "resourceClass": "default",
+      "bun": "1.3.5"
     },
     "production": {
       "autoIncrement": true,
@@ -27,10 +31,12 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_USE_FAST_RESOLVER": "true"
+        "EXPO_USE_FAST_RESOLVER": "true",
+        "EXPO_PUBLIC_SERVER_URL": "https://api.easypos.co.zw",
+        "EXPO_PUBLIC_WEB_URL": "https://easypos.co.zw"
       },
-      "node": "20.19.0",
-      "resourceClass": "default"
+      "resourceClass": "default",
+      "bun": "1.3.5"
     }
   },
   "submit": {

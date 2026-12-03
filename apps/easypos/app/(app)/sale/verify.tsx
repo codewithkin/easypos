@@ -1,3 +1,4 @@
+import { SERVER_URL } from "@/lib/urls";
 import { toApiVerifyUrl } from "@/lib/urls";
 import { useState, useCallback, useEffect } from "react";
 import { View, Pressable, ActivityIndicator, Linking } from "react-native";
@@ -14,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { BRAND } from "@/lib/theme";
 import { formatCurrency, formatDateTime, PAYMENT_METHOD_LABELS, SALE_STATUS_LABELS } from "@easypos/utils";
 
-const SERVER_BASE = process.env.EXPO_PUBLIC_SERVER_URL ?? "http://localhost:3000";
+const SERVER_BASE = SERVER_URL;
 
 interface VerifiedSale {
     id: string;

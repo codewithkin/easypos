@@ -1,3 +1,4 @@
+import { SERVER_URL } from "@/lib/urls";
 /**
  * Test Screen
  *
@@ -22,7 +23,6 @@ import { BRAND } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import type { ReceiptData } from "@/lib/thermal-printer";
 
-const SERVER_URL = process.env.EXPO_PUBLIC_SERVER_URL ?? "http://localhost:3000";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 

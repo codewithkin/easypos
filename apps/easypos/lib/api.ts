@@ -1,8 +1,9 @@
+import { SERVER_URL } from "@/lib/urls";
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from "axios";
 import { getAccessToken, getRefreshToken, setTokens, clearTokens, clearCachedUser } from "./auth-storage";
 import { router } from "expo-router";
 
-const BASE_URL = process.env.EXPO_PUBLIC_SERVER_URL ?? "http://localhost:3000";
+const BASE_URL = SERVER_URL;
 
 // ── Error class ────────────────────────────────────────────────────
 
