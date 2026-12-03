@@ -33,8 +33,12 @@ pnpm-debug.log*
 **/.expo/
 **/coverage/
 
-# Monorepo apps not required for native Android build artifact
-apps/web/
+# Other monorepo apps: keep their package.json files (bun's frozen lockfile needs every
+# workspace present) but skip their sources and heavy assets.
+apps/web/src/
+apps/web/public/
+apps/server/src/
+docs/
 
 # Native app local artifacts
 apps/easypos/dist/
