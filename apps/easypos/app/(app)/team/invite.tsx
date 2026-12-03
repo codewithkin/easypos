@@ -5,6 +5,8 @@ import {
     Pressable,
     KeyboardAvoidingView,
     Platform,
+    Alert,
+    Share,
 } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -55,7 +57,7 @@ export default function InviteTeamMemberScreen() {
 
     const availableRoles = isAdmin ? ROLE_OPTIONS : ROLE_OPTIONS.filter((r) => r.value === "STAFF");
 
-    const { mutate: inviteMember, isPending } = useApiPost<unknown, {
+    const { mutate: inviteMember, isPending } = useApiPost<{ email: string; name: string; temporaryPassword?: string; emailSent?: boolean }, {
         name: string;
         email: string;
         role: "MANAGER" | "STAFF";
@@ -63,9 +65,26 @@ export default function InviteTeamMemberScreen() {
     }>({
         path: "/users/invite",
         invalidateKeys: [["team"]],
-        onSuccess: () => {
-            toast.success("Invitation sent", `${name} will receive their login credentials by email.`);
-            router.back();
+        onSuccess: (member) => {
+            const details = `EasyPOS login for ${member.name}\nEmail: ${member.email}\nTemporary password: ${member.temporaryPassword ?? "(sent by email)"}\n\nSign in, then change it under Store → Change Password.`;
+            Alert.alert(
+                member.emailSent ? "Invitation sent" : "Account created",
+                (member.emailSent
+                    ? `We emailed ${member.email} their login details. You can also share them directly:\n\n`
+                    : `We couldn't email ${member.email}, so share these login details with them:\n\n`) +
+                    `Temporary password: ${member.temporaryPassword ?? "—"}`,
+                [
+                    { text: "Done", style: "cancel", onPress: () => router.back() },
+                    {
+                        text: "Share",
+                        onPress: async () => {
+                            await Share.share({ message: details }).catch(() => undefined);
+                            router.back();
+                        },
+                    },
+                ],
+                { cancelable: false },
+            );
         },
         onError: (err) => {
             toast.error(err.message ?? "Failed to send invitation.");
@@ -121,7 +140,7 @@ export default function InviteTeamMemberScreen() {
                     <View className="flex-row gap-3 p-4 mb-5 rounded-xl bg-primary/10 border border-primary/20">
                         <Ionicons name="mail-outline" size={20} color="hsl(142.1 76.2% 36.3%)" />
                         <Text className="text-primary text-sm flex-1 leading-5">
-                            The new member will receive an email with a temporary password. They can change it after their first sign-in.
+                            We'll email them a temporary password and show it to you too, so you can share it on WhatsApp if the email doesn't arrive. They can change it under Store → Change Password.
                         </Text>
                     </View>
 
@@ -203,7 +222,7 @@ export default function InviteTeamMemberScreen() {
                         <View className="mb-5">
                             <Label className="mb-2 text-sm font-medium text-foreground">
                                 Assign to Branch{" "}
-                                <Text className="text-muted-foreground font-normal">(optional)</Text>
+                                <Text className="text-muted-foreground font-normal">(where they'll sell)</Text>
                             </Label>
                             {loadingBranches ? (
                                 <Skeleton className="h-12 rounded-xl" />
@@ -230,7 +249,7 @@ export default function InviteTeamMemberScreen() {
                                                 branchId === null ? "text-primary" : "text-muted-foreground",
                                             )}
                                         >
-                                            None
+                                            Main branch (default)
                                         </Text>
                                     </Pressable>
                                     {branches.map((b) => (

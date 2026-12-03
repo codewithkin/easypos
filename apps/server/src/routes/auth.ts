@@ -78,7 +78,7 @@ const auth = new Hono<Env>()
 
     const existingUser = await findUserByEmail(email);
     if (existingUser) {
-      return c.json({ error: "Email already in use" }, 409);
+      return c.json({ error: "An account with this email already exists. Sign in instead, or use \"Forgot password\" if you can't remember it." }, 409);
     }
 
     const passwordHash = await hashPassword(password);
@@ -349,6 +349,42 @@ const auth = new Hono<Env>()
     ]);
 
     return c.json({ message: "Password reset successfully" });
+  })
+
+  // ── Change Password (signed in) ────────────────────────────────
+  // Signs out every other device and returns a fresh session for this one.
+  .post("/change-password", authMiddleware, async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { currentPassword?: unknown; newPassword?: unknown };
+    const currentPassword = typeof body.currentPassword === "string" ? body.currentPassword : "";
+    const newPassword = typeof body.newPassword === "string" ? body.newPassword : "";
+    if (newPassword.length < 6) return c.json({ error: "New password must be at least 6 characters." }, 400);
+
+    const userId = c.get("userId");
+    const limit = hit(`change-pw:${userId}`, 5, FIFTEEN_MIN);
+    if (!limit.allowed) return tooManyRequests(c, limit.retryAfterSec);
+
+    const user = await db.user.findUnique({ where: { id: userId }, include: { org: true, branch: true } });
+    if (!user || !user.isActive) return c.json({ error: "Account not found." }, 404);
+    if (!(await verifyPassword(currentPassword, user.passwordHash))) {
+      return c.json({ error: "Your current password is incorrect." }, 400);
+    }
+
+    const passwordHash = await hashPassword(newPassword);
+    const refreshToken = await signRefreshToken(user.id);
+    await db.$transaction([
+      db.user.update({ where: { id: user.id }, data: { passwordHash } }),
+      db.refreshToken.deleteMany({ where: { userId: user.id } }),
+      db.refreshToken.create({ data: { token: refreshToken, userId: user.id, expiresAt: getRefreshTokenExpiry() } }),
+    ]);
+    resetLimit(`change-pw:${userId}`);
+
+    const accessToken = await signAccessToken({
+      userId: user.id,
+      orgId: user.orgId,
+      role: user.role,
+      branchId: user.branchId,
+    });
+    return c.json({ accessToken, refreshToken, user: userToResponse(user, user.org, user.branch) });
   })
 
   // ── Get Current User ───────────────────────────────────────────

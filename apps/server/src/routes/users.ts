@@ -11,6 +11,8 @@ import type { Env } from "../lib/context.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { requireRole } from "../middleware/rbac.js";
 import { sendInviteEmail } from "../lib/email.js";
+import { resolveBranchId } from "../lib/branch.js";
+import { randomInt } from "node:crypto";
 import { env } from "@easypos/env/server";
 import { checkUserLimit } from "../lib/plan-limits.js";
 
@@ -86,14 +88,12 @@ const users = new Hono<Env>()
       }
 
       const existing = await db.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } } });
-      if (existing) return c.json({ error: "Email already in use" }, 409);
+      if (existing) return c.json({ error: "Someone with this email already has an EasyPOS account." }, 409);
 
-      // Generate a secure temporary password
-      const chars = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#";
-      const temporaryPassword = Array.from(
-        { length: 12 },
-        () => chars[Math.floor(Math.random() * chars.length)],
-      ).join("");
+      // Generate a secure temporary password (no look-alike characters)
+      const chars = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+      const temporaryPassword = Array.from({ length: 10 }, () => chars[randomInt(chars.length)]).join("");
+      const resolvedBranchId = await resolveBranchId(orgId, branchId);
 
       const passwordHash = await hashPassword(temporaryPassword);
 
@@ -108,15 +108,16 @@ const users = new Hono<Env>()
           name,
           role,
           orgId,
-          branchId: branchId ?? null,
+          branchId: resolvedBranchId,
           passwordHash,
           isActive: true,
         },
         select: USER_SELECT,
       });
 
-      // Fire-and-forget: don't let email failure block user creation
-      sendInviteEmail({
+      // Email the login details; the temporary password is also returned once so the
+      // inviter can share it directly if the email doesn't arrive.
+      const emailSent = await sendInviteEmail({
         to: email,
         name,
         orgName: org?.name ?? "Your Organization",
@@ -124,11 +125,14 @@ const users = new Hono<Env>()
         role,
         temporaryPassword,
         appUrl: env.APP_URL,
-      }).catch(() => {
-        console.error("[email] Failed to send invite email to", email);
-      });
+      })
+        .then((info) => info !== null)
+        .catch(() => {
+          console.error("[email] Failed to send invite email to", email);
+          return false;
+        });
 
-      return c.json(user, 201);
+      return c.json({ ...user, temporaryPassword, emailSent }, 201);
     },
   )
 
@@ -151,12 +155,13 @@ const users = new Hono<Env>()
     }
 
     const existing = await db.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } } });
-    if (existing) return c.json({ error: "Email already in use" }, 409);
+    if (existing) return c.json({ error: "Someone with this email already has an EasyPOS account." }, 409);
 
     const passwordHash = await hashPassword(password);
+    const resolvedBranchId = await resolveBranchId(orgId, branchId);
 
     const user = await db.user.create({
-      data: { email, passwordHash, name, role, orgId, branchId },
+      data: { email, passwordHash, name, role, orgId, branchId: resolvedBranchId },
       select: USER_SELECT,
     });
 
@@ -189,6 +194,8 @@ const users = new Hono<Env>()
         return c.json({ error: "You can't change your own role or deactivate yourself" }, 400);
       }
     }
+
+    if (data.branchId) data.branchId = await resolveBranchId(orgId, data.branchId);
 
     const user = await db.user.update({ where: { id }, data, select: USER_SELECT });
 

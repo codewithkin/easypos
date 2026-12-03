@@ -116,6 +116,7 @@ export default function AppLayout() {
             <Stack.Screen name="store/branches" />
             <Stack.Screen name="store/receipt-settings" />
             <Stack.Screen name="store/printer" />
+            <Stack.Screen name="store/change-password" />
         </Stack>
     );
 }

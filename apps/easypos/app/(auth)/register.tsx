@@ -1,5 +1,5 @@
 import { useState, useCallback } from "react";
-import { View, KeyboardAvoidingView, Platform, ScrollView, Pressable, ActivityIndicator } from "react-native";
+import { View, KeyboardAvoidingView, Platform, ScrollView, Pressable, ActivityIndicator, Alert } from "react-native";
 import { Image } from "react-native";
 import { Link } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -143,7 +143,7 @@ export default function RegisterScreen() {
             await register({
                 orgName: orgName.trim(),
                 name: name.trim(),
-                email: email.trim(),
+                email: email.trim().toLowerCase(),
                 password,
                 trialPlan,
                 ...(logoUrl ? { logoUrl } : {}),
@@ -152,6 +152,14 @@ export default function RegisterScreen() {
             // Navigate directly to dashboard — user has an active trial
             router.replace("/(app)" as any);
         } catch (err) {
+            if (err instanceof ApiError && err.status === 409) {
+                Alert.alert("You already have an account", err.message, [
+                    { text: "Cancel", style: "cancel" },
+                    { text: "Reset password", onPress: () => router.replace("/(auth)/forgot-password") },
+                    { text: "Sign in", onPress: () => router.replace("/(auth)/login") },
+                ]);
+                return;
+            }
             const message = err instanceof ApiError ? err.message : "Something went wrong";
             toast.error(message);
         }

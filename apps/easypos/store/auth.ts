@@ -39,6 +39,7 @@ interface AuthState {
     trialPlan?: string;
   }) => Promise<void>;
   logout: () => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   setUser: (user: AuthUser) => void;
   setOfflineMode: (isOfflineMode: boolean) => void;
   setBillingLockReason: (reason: BillingLockReason | null) => void;
@@ -212,6 +213,12 @@ export const useAuthStore = create<AuthState>((set, get) => {
         // Best effort: revoke this device's session on the server.
         api.post("/auth/logout", { refreshToken }).catch(() => undefined);
       }
+    },
+
+    changePassword: async (currentPassword, newPassword) => {
+      const session = await api.post<Session>("/auth/change-password", { currentPassword, newPassword });
+      await saveSession(session);
+      set({ user: session.user });
     },
 
     setUser: (user) => {

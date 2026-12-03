@@ -160,7 +160,7 @@ export async function sendInviteEmail(opts: {
     </a>
   `;
 
-  await sendEmail({
+  return sendEmail({
     to: opts.to,
     subject: `You've been invited to ${opts.orgName} on EasyPOS`,
     html: baseTemplate(content),

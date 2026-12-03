@@ -12,6 +12,7 @@ import { Separator } from "@/components/ui/separator";
 import { Container } from "@/components/Container";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useAuthStore } from "@/store/auth";
+import Constants from "expo-constants";
 import { useRole } from "@/hooks/use-role";
 import { useApiQuery } from "@/hooks/use-api";
 import { ROLE_LABELS } from "@easypos/utils";
@@ -214,16 +215,27 @@ export default function StoreScreen() {
                                     subtitle="Header & footer text"
                                     onPress={() => router.push("/(app)/store/receipt-settings" as any)}
                                 />
-                                <Separator className="ml-16" />
-                                <SettingsItem
-                                    icon="print-outline"
-                                    label="Printer Setup"
-                                    subtitle="Bluetooth printers"
-                                    onPress={() => router.push("/(app)/store/printer" as any)}
-                                />
                             </View>
                         </>
                     )}
+
+                    {/* ── This device & account — everyone ── */}
+                    <SectionHeader title="This Phone & Your Account" />
+                    <View className="mx-5 rounded-2xl bg-card border border-border overflow-hidden">
+                        <SettingsItem
+                            icon="print-outline"
+                            label="Receipt Printer"
+                            subtitle="Choose the Bluetooth printer for this phone"
+                            onPress={() => router.push("/(app)/store/printer" as any)}
+                        />
+                        <Separator className="ml-16" />
+                        <SettingsItem
+                            icon="key-outline"
+                            label="Change Password"
+                            subtitle="Replace a temporary password or update yours"
+                            onPress={() => router.push("/(app)/store/change-password" as any)}
+                        />
+                    </View>
 
                     {/* ── App Info ── */}
                     <View className="items-center mt-8 mb-6">
@@ -233,7 +245,7 @@ export default function StoreScreen() {
                             </View>
                             <Text className="text-muted-foreground text-xs font-medium">EasyPOS</Text>
                         </View>
-                        <Text className="text-muted-foreground text-xs">v1.0.0</Text>
+                        <Text className="text-muted-foreground text-xs">v{Constants.expoConfig?.version ?? ""}</Text>
                     </View>
                 </Container>
             </View>

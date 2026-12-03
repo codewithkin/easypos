@@ -1,3 +1,4 @@
+import { resolveBranchId } from "../lib/branch.js";
 import { Hono } from "hono";
 import db from "@easypos/db";
 import {
@@ -38,7 +39,12 @@ const sales = new Hono<Env>()
   .post("/", zBody(createSaleRequestSchema), async (c) => {
     const userId = c.get("userId");
     const orgId = c.get("orgId");
-    const branchId = c.get("branchId");
+    // Fall back to the user's current branch, then the shop's main branch, so
+    // older accounts without a branch can still sell.
+    const branchId =
+      c.get("branchId") ??
+      (await db.user.findUnique({ where: { id: userId }, select: { branchId: true } }))?.branchId ??
+      (await resolveBranchId(orgId));
     const {
       items,
       paymentMethod,
@@ -52,7 +58,7 @@ const sales = new Hono<Env>()
     } = c.req.valid("json");
 
     if (!branchId) {
-      return c.json({ error: "You must be assigned to a branch to create sales" }, 400);
+      return c.json({ error: "Your store has no active branch. Ask your admin to add one under Store → Branches." }, 400);
     }
 
     // Idempotency replay safety for offline client retries.
