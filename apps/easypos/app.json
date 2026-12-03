@@ -19,7 +19,7 @@
         "backgroundColor": "#FFFFFF"
       },
       "package": "com.cvt.easypos",
-      "versionCode": 15,
+      "versionCode": 16,
       "permissions": [
         "android.permission.BLUETOOTH",
         "android.permission.BLUETOOTH_ADMIN",
