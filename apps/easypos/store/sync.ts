@@ -1,5 +1,11 @@
 import { create } from "zustand";
 import { getOutboxCount } from "@/lib/offline-outbox";
+import { useAuthStore } from "@/store/auth";
+
+function owner() {
+  const user = useAuthStore.getState().user;
+  return user ? { userId: user.id, orgId: user.orgId } : null;
+}
 import { syncSalesOutbox, type SyncResult } from "@/lib/sync";
 
 type SyncState = {
@@ -26,7 +32,7 @@ export const useSyncStore = create<SyncState>((set, get) => ({
   lastError: null,
 
   refreshPendingCount: async () => {
-    const pendingCount = await getOutboxCount();
+    const pendingCount = await getOutboxCount(owner());
     set({ pendingCount });
   },
 
@@ -51,7 +57,7 @@ export const useSyncStore = create<SyncState>((set, get) => ({
       return result;
     } catch (error) {
       const message = error instanceof Error ? error.message : "Sync failed";
-      const pendingCount = await getOutboxCount();
+      const pendingCount = await getOutboxCount(owner());
       set({
         isSyncing: false,
         pendingCount,

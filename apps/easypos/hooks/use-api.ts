@@ -1,5 +1,12 @@
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { api, type ApiError } from "@/lib/api";
+import { toast } from "@/lib/toast";
+
+/** Default for mutations without their own onError — never fail silently. */
+function showError(error: ApiError) {
+  if (error.status === 401) return; // the session-expired flow already tells the user
+  toast.error(error.status === 0 ? "You're offline" : "Couldn't save", error.message);
+}
 
 // ── Paginated response shape from the server ───────────────────────
 interface PaginatedResponse<T> {
@@ -77,7 +84,7 @@ export function useApiPost<TData = unknown, TBody = unknown>(options: {
       });
       options.onSuccess?.(data);
     },
-    onError: options.onError,
+    onError: options.onError ?? showError,
   });
 }
 
@@ -97,7 +104,7 @@ export function useApiPut<TData = unknown, TBody = unknown>(options: {
       });
       options.onSuccess?.(data);
     },
-    onError: options.onError,
+    onError: options.onError ?? showError,
   });
 }
 
@@ -117,7 +124,7 @@ export function useApiPatch<TData = unknown, TBody = unknown>(options: {
       });
       options.onSuccess?.(data);
     },
-    onError: options.onError,
+    onError: options.onError ?? showError,
   });
 }
 
@@ -137,6 +144,6 @@ export function useApiDelete<TData = unknown>(options: {
       });
       options.onSuccess?.(data);
     },
-    onError: options.onError,
+    onError: options.onError ?? showError,
   });
 }

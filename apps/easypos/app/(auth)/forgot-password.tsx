@@ -28,7 +28,7 @@ export default function ForgotPasswordScreen() {
 
         setIsLoading(true);
         try {
-            await api.post("/auth/forgot-password", { email: email.trim() });
+            await api.post("/auth/forgot-password", { email: email.trim().toLowerCase() });
             setStep("code");
             toast.success("If the email exists, a reset code has been sent.");
         } catch (err) {
@@ -53,7 +53,7 @@ export default function ForgotPasswordScreen() {
         setIsLoading(true);
         try {
             await api.post("/auth/reset-password", {
-                email: email.trim(),
+                email: email.trim().toLowerCase(),
                 code: code.trim(),
                 newPassword,
             });
@@ -139,6 +139,18 @@ export default function ForgotPasswordScreen() {
                                 className="h-12"
                             />
                         </View>
+
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            className="self-end"
+                            onPress={() => {
+                                setCode("");
+                                setStep("email");
+                            }}
+                        >
+                            <Text className="text-muted-foreground text-sm">Didn't get it? Resend or change email</Text>
+                        </Button>
 
                         <Button
                             onPress={handleResetPassword}

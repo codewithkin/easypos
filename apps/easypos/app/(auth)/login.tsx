@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { View, KeyboardAvoidingView, Platform } from "react-native";
+import { useRef, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { View, KeyboardAvoidingView, Platform, Pressable, TextInput } from "react-native";
 import { Link } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -9,28 +10,41 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/store/auth";
 import { ApiError } from "@/lib/api";
-import { toast } from "@/lib/toast";
 import * as Haptics from "expo-haptics";
 
 export default function LoginScreen() {
     const insets = useSafeAreaInsets();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [showPassword, setShowPassword] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const passwordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
     const login = useAuthStore((s) => s.login);
     const isLoading = useAuthStore((s) => s.isLoading);
 
     async function handleLogin() {
-        if (!email.trim() || !password.trim()) {
-            toast.error("Please enter both email and password.");
+        if (isLoading) return;
+        setError(null);
+        if (!email.trim() || !password) {
+            setError("Enter your email and password.");
+            return;
+        }
+        if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+            setError("That doesn't look like an email address.");
             return;
         }
 
         try {
-            await login(email.trim(), password);
+            await login(email, password);
             await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         } catch (err) {
-            const message = err instanceof ApiError ? err.message : "Something went wrong";
-            toast.error(message);
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+            if (err instanceof ApiError) {
+                setError(err.status === 0 ? "No internet connection. Signing in needs internet the first time." : err.message);
+                if (err.status === 401) setPassword("");
+            } else {
+                setError("Something went wrong. Please try again.");
+            }
         }
     }
 
@@ -59,10 +73,18 @@ export default function LoginScreen() {
                         <Input
                             placeholder="you@business.com"
                             value={email}
-                            onChangeText={setEmail}
+                            onChangeText={(v) => {
+                                setEmail(v);
+                                setError(null);
+                            }}
                             autoCapitalize="none"
+                            autoCorrect={false}
                             keyboardType="email-address"
                             autoComplete="email"
+                            textContentType="username"
+                            returnKeyType="next"
+                            onSubmitEditing={() => passwordRef.current?.focus()}
+                            submitBehavior="submit"
                             aria-labelledby="email"
                             className="h-12"
                         />
@@ -70,16 +92,42 @@ export default function LoginScreen() {
 
                     <View className="gap-1.5">
                         <Label nativeID="password" className="text-foreground">Password</Label>
-                        <Input
-                            placeholder="••••••••"
-                            value={password}
-                            onChangeText={setPassword}
-                            secureTextEntry
-                            autoComplete="password"
-                            aria-labelledby="password"
-                            className="h-12"
-                        />
+                        <View className="relative justify-center">
+                            <Input
+                                ref={passwordRef}
+                                placeholder="••••••••"
+                                value={password}
+                                onChangeText={(v) => {
+                                    setPassword(v);
+                                    setError(null);
+                                }}
+                                secureTextEntry={!showPassword}
+                                autoComplete="password"
+                                textContentType="password"
+                                autoCapitalize="none"
+                                autoCorrect={false}
+                                returnKeyType="go"
+                                onSubmitEditing={handleLogin}
+                                aria-labelledby="password"
+                                className="h-12 pr-12"
+                            />
+                            <Pressable
+                                onPress={() => setShowPassword((v) => !v)}
+                                hitSlop={10}
+                                className="absolute right-3"
+                                accessibilityLabel={showPassword ? "Hide password" : "Show password"}
+                            >
+                                <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={20} color="#5C6277" />
+                            </Pressable>
+                        </View>
                     </View>
+
+                    {error && (
+                        <View className="flex-row items-start gap-2 rounded-xl border border-destructive/20 bg-destructive/10 p-3">
+                            <Ionicons name="alert-circle-outline" size={18} color="#EF4444" />
+                            <Text className="flex-1 text-sm text-destructive">{error}</Text>
+                        </View>
+                    )}
 
                     <Link href="/(auth)/forgot-password" asChild>
                         <Button variant="ghost" size="sm" className="self-end">

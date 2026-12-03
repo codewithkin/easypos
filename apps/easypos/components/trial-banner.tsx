@@ -2,7 +2,7 @@ import { useEffect, useState, useMemo } from "react";
 import { Modal, View, Pressable } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import * as SecureStore from "expo-secure-store";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { Text } from "@/components/ui/text";
 import { Button } from "@/components/ui/button";
@@ -49,7 +49,7 @@ export function TrialBanner() {
     useEffect(() => {
         if (!trialInfo?.withinThreshold) return;
 
-        SecureStore.getItemAsync(DISMISS_KEY).then((val) => {
+        AsyncStorage.getItem(DISMISS_KEY).catch(() => null).then((val) => {
             if (val) {
                 const snoozedUntil = new Date(val);
                 if (snoozedUntil > new Date()) return; // Still snoozed
@@ -60,7 +60,7 @@ export function TrialBanner() {
 
     async function dismiss() {
         const snoozedUntil = new Date(Date.now() + SNOOZE_HOURS * 60 * 60 * 1000);
-        await SecureStore.setItemAsync(DISMISS_KEY, snoozedUntil.toISOString());
+        await AsyncStorage.setItem(DISMISS_KEY, snoozedUntil.toISOString()).catch(() => undefined);
         setVisible(false);
     }
 

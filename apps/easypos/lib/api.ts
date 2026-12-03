@@ -1,9 +1,12 @@
 import { SERVER_URL } from "@/lib/urls";
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from "axios";
-import { getAccessToken, getRefreshToken, setTokens, clearTokens, clearCachedUser } from "./auth-storage";
+import type { AuthUser } from "@easypos/types";
 import { router } from "expo-router";
+import { clearSession, getAccessToken, getRefreshToken, saveSession } from "./auth-storage";
 
 const BASE_URL = SERVER_URL;
+const REQUEST_TIMEOUT_MS = 20_000;
+const REFRESH_TIMEOUT_MS = 12_000;
 
 // ── Error class ────────────────────────────────────────────────────
 
@@ -18,43 +21,67 @@ export class ApiError extends Error {
   }
 }
 
-// ── Token refresh logic ────────────────────────────────────────────
+// ── Session refresh (single-flight) ────────────────────────────────
 
-type RefreshResult = "success" | "invalid" | "offline";
+export type RefreshResult =
+  | { status: "success"; user: AuthUser }
+  | { status: "invalid" }
+  | { status: "offline" };
 
 let refreshPromise: Promise<RefreshResult> | null = null;
 
-async function refreshAccessToken(): Promise<RefreshResult> {
+async function doRefresh(): Promise<RefreshResult> {
   const refreshToken = await getRefreshToken();
-  if (!refreshToken) return "invalid";
+  if (!refreshToken) return { status: "invalid" };
 
   try {
-    const { data } = await axios.post<{ accessToken: string; refreshToken: string }>(
+    const { data } = await axios.post<{ accessToken: string; refreshToken: string; user: AuthUser }>(
       `${BASE_URL}/api/auth/refresh`,
       { refreshToken },
+      { timeout: REFRESH_TIMEOUT_MS },
     );
-    await setTokens(data.accessToken, data.refreshToken);
-    return "success";
+    await saveSession(data);
+    return { status: "success", user: data.user };
   } catch (error) {
-    if (axios.isAxiosError(error)) {
-      const status = error.response?.status;
-      if (status === 400 || status === 401 || status === 403) {
-        await Promise.all([clearTokens(), clearCachedUser()]);
-        return "invalid";
-      }
+    const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+    // Only a definite "no" from the server ends the session; anything else
+    // (timeouts, 5xx, no network) keeps the user signed in.
+    if (status === 400 || status === 401 || status === 403) {
+      await clearSession();
+      return { status: "invalid" };
     }
-
-    return "offline";
+    return { status: "offline" };
   }
 }
 
-function ensureRefresh(): Promise<RefreshResult> {
+/** Refresh the session. Concurrent callers share one request so a rotated token is never reused. */
+export function refreshSession(): Promise<RefreshResult> {
   if (!refreshPromise) {
-    refreshPromise = refreshAccessToken().finally(() => {
+    refreshPromise = doRefresh().finally(() => {
       refreshPromise = null;
     });
   }
   return refreshPromise;
+}
+
+// Registered by the auth store (avoids a circular import).
+let onSessionExpired: (() => void) | null = null;
+export function setSessionExpiredHandler(handler: () => void) {
+  onSessionExpired = handler;
+}
+
+// Endpoints whose 401 means "wrong credentials", never "token expired".
+const NO_REFRESH_PATHS = [
+  "/auth/login",
+  "/auth/register",
+  "/auth/refresh",
+  "/auth/logout",
+  "/auth/forgot-password",
+  "/auth/reset-password",
+];
+
+function isNoRefreshPath(url: string | undefined) {
+  return !!url && NO_REFRESH_PATHS.some((p) => url.startsWith(p) || url.startsWith(`/api${p}`));
 }
 
 // ── Axios instance for our API ─────────────────────────────────────
@@ -64,45 +91,59 @@ type RequestWithRetry = InternalAxiosRequestConfig & { _retry?: boolean };
 export const apiClient = axios.create({
   baseURL: `${BASE_URL}/api`,
   headers: { "Content-Type": "application/json" },
+  timeout: REQUEST_TIMEOUT_MS,
 });
 
-// Attach auth token to every outgoing request
+// Attach auth token to every outgoing request (except auth endpoints)
 apiClient.interceptors.request.use(async (config) => {
-  const token = await getAccessToken();
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+  if (!isNoRefreshPath(config.url)) {
+    const token = await getAccessToken();
+    if (token) config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
 });
 
-// Handle 401 → auto-refresh + retry; 402 → trial expired; convert AxiosError → ApiError
+async function setOffline(isOffline: boolean) {
+  const { useAuthStore } = await import("@/store/auth");
+  if (useAuthStore.getState().isOfflineMode !== isOffline) {
+    useAuthStore.getState().setOfflineMode(isOffline);
+  }
+}
+
+// Handle 401 → refresh + retry once; 402 → billing lock; convert AxiosError → ApiError
 apiClient.interceptors.response.use(
   async (response) => {
-    const { useAuthStore } = await import("@/store/auth");
-    useAuthStore.getState().setOfflineMode(false);
+    await setOffline(false);
     return response;
   },
-  async (error: AxiosError<{ error?: string; details?: unknown }>) => {
+  async (error: AxiosError<{ error?: string; message?: string; details?: unknown }>) => {
     const original = error.config as RequestWithRetry | undefined;
 
-    // ── 402 Billing lock (trial_expired or payment_due) ──
-    if (error.response?.status === 402) {
-      const reason = error.response.data?.error;
-      const lockReason =
-        reason === "trial_expired" || reason === "payment_due"
-          ? reason
-          : null;
-      const fallbackMessage =
-        lockReason === "payment_due"
-          ? "Your subscription payment is due. Please complete payment to continue."
-          : "Your free trial has ended. Please subscribe to continue.";
-      const message =
-        typeof (error.response.data as any)?.message === "string"
-          ? (error.response.data as any).message
-          : fallbackMessage;
+    // ── No response at all: offline / timeout ──
+    if (!error.response) {
+      await setOffline(true);
+      const timedOut = error.code === "ECONNABORTED" || error.code === "ETIMEDOUT";
+      throw new ApiError(
+        0,
+        timedOut ? "The server is taking too long to respond. Check your connection." : "No internet connection.",
+      );
+    }
 
-      const { useAuthStore } = await import("@/store/auth");
+    const { status, data } = error.response;
+
+    // ── 402 Billing lock (trial_expired or payment_due) ──
+    if (status === 402) {
+      const reason = data?.error;
+      const lockReason = reason === "trial_expired" || reason === "payment_due" ? reason : null;
+      const message =
+        typeof data?.message === "string"
+          ? data.message
+          : lockReason === "payment_due"
+            ? "Your subscription payment is due. Please complete payment to continue."
+            : "Your free trial has ended. Please subscribe to continue.";
+
       if (lockReason) {
+        const { useAuthStore } = await import("@/store/auth");
         useAuthStore.getState().setBillingLockReason(lockReason);
         try {
           router.replace("/(app)/billing/plans" as any);
@@ -110,49 +151,38 @@ apiClient.interceptors.response.use(
           // navigation not ready
         }
       }
-
-      throw new ApiError(402, message, error.response.data?.details);
+      throw new ApiError(402, message, data?.details);
     }
 
-    if (error.response?.status === 401 && original && !original._retry) {
-      original._retry = true;
-      const refreshed = await ensureRefresh();
-      if (refreshed === "success") {
-        const newToken = await getAccessToken();
-        original.headers.Authorization = `Bearer ${newToken}`;
-        return apiClient(original);
+    // ── 401 on an authenticated request: try one refresh ──
+    const sentToken = !!original?.headers?.Authorization;
+    if (status === 401 && original && sentToken && !isNoRefreshPath(original.url)) {
+      if (!original._retry) {
+        original._retry = true;
+        const result = await refreshSession();
+        if (result.status === "success") {
+          const newToken = await getAccessToken();
+          original.headers.Authorization = `Bearer ${newToken}`;
+          return apiClient(original);
+        }
+        if (result.status === "offline") {
+          await setOffline(true);
+          throw new ApiError(0, "Couldn't reach the server. Check your connection and try again.");
+        }
       }
-
-      if (refreshed === "offline") {
-        const { useAuthStore } = await import("@/store/auth");
-        useAuthStore.getState().setOfflineMode(true);
-        throw new ApiError(0, "Network unavailable. Working in offline mode.");
-      }
-
-      // Refresh failed → session expired, force sign-out
-      await Promise.all([clearTokens(), clearCachedUser()]);
-      // Dynamically import auth store to avoid circular deps
-      const { useAuthStore } = await import("@/store/auth");
-      useAuthStore.setState({
-        user: null,
-        isAuthenticated: false,
-        isOfflineMode: false,
-        billingLockReason: null,
-      });
-      try { router.replace("/(auth)/login"); } catch { /* navigation not ready */ }
-      throw new ApiError(401, "Session expired. Please sign in again.");
+      // Refresh was rejected (or the retried request still got 401): session is over.
+      onSessionExpired?.();
+      throw new ApiError(401, "Your session has expired. Please sign in again.");
     }
 
-    if (!error.response) {
-      const { useAuthStore } = await import("@/store/auth");
-      useAuthStore.getState().setOfflineMode(true);
-      throw new ApiError(0, "Network unavailable. Check your connection.");
+    // 401 on a protected endpoint without any token stored: nothing to refresh.
+    if (status === 401 && original && !sentToken && !isNoRefreshPath(original.url)) {
+      onSessionExpired?.();
+      throw new ApiError(401, "Please sign in again.");
     }
 
-    const status = error.response?.status ?? 0;
-    const message = error.response?.data?.error ?? error.message ?? "Request failed";
-    const details = error.response?.data?.details;
-    throw new ApiError(status, message, details);
+    const message = data?.error ?? data?.message ?? error.message ?? "Request failed";
+    throw new ApiError(status, message, data?.details);
   },
 );
 

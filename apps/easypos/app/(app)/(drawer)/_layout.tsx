@@ -215,7 +215,11 @@ function CustomDrawerContent(props: DrawerContentComponentProps) {
                 open={showLogoutDialog}
                 onOpenChange={setShowLogoutDialog}
                 title="Sign Out"
-                description="Are you sure you want to sign out?"
+                description={
+                    pendingCount > 0
+                        ? `You have ${pendingCount} sale${pendingCount === 1 ? "" : "s"} that haven't synced yet. They stay on this phone and upload the next time you sign in with internet. Sign out anyway?`
+                        : "Are you sure you want to sign out?"
+                }
                 confirmText="Sign Out"
                 destructive
                 onConfirm={logout}

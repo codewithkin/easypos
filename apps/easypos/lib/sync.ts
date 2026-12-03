@@ -23,24 +23,34 @@ async function hasInternetAccess() {
   return Boolean(networkState.isConnected && networkState.isInternetReachable !== false);
 }
 
+function currentOwner() {
+  const user = useAuthStore.getState().user;
+  return user ? { userId: user.id, orgId: user.orgId } : null;
+}
+
 async function pushSaleEntry(entry: SaleOutboxEntry) {
   await api.post("/sales", entry.payload);
 }
 
 export async function syncSalesOutbox(): Promise<SyncResult> {
+  const owner = currentOwner();
+  if (!owner || !useAuthStore.getState().isAuthenticated) {
+    return { pushed: 0, remaining: 0, offline: false, locked: false, error: null };
+  }
+
   const online = await hasInternetAccess();
   if (!online) {
     useAuthStore.getState().setOfflineMode(true);
     return {
       pushed: 0,
-      remaining: await getOutboxCount(),
+      remaining: await getOutboxCount(owner),
       offline: true,
       locked: false,
       error: "No internet connection",
     };
   }
 
-  const entries = await listOutboxEntries();
+  const entries = await listOutboxEntries(owner);
   if (entries.length === 0) {
     useAuthStore.getState().setOfflineMode(false);
     return {
@@ -75,6 +85,12 @@ export async function syncSalesOutbox(): Promise<SyncResult> {
           break;
         }
 
+        // Session ended mid-sync: keep the sale queued for the next sign-in.
+        if (error.status === 401) {
+          errorMessage = error.message;
+          break;
+        }
+
         await markOutboxEntryError(entry.id, error.message);
         errorMessage = error.message;
         continue;
@@ -86,7 +102,7 @@ export async function syncSalesOutbox(): Promise<SyncResult> {
     }
   }
 
-  const remaining = await getOutboxCount();
+  const remaining = await getOutboxCount(owner);
 
   if (pushed > 0) {
     await Promise.all([

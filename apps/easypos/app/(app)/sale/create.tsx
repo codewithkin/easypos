@@ -182,7 +182,8 @@ export default function CreateSaleScreen() {
         createSale(body, {
             onError: async (err) => {
                 if (err.status === 0) {
-                    await enqueueSaleMutation(body);
+                    const authUser = useAuthStore.getState().user;
+                    await enqueueSaleMutation(body, authUser ? { userId: authUser.id, orgId: authUser.orgId } : null);
                     await refreshPendingCount();
                     setOfflineMode(true);
 
